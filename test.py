@@ -179,6 +179,34 @@ p = db.one("SELECT * FROM products WHERE title='Архив'")
 assert p["content"] == "F9" and p["price"] == 77 and p["category_id"] == top
 doc(99); press(2, f"fput:{p['id']}"); doc(2); press(2, "fnew")
 assert 2 not in bot.files
+# bilingual profile/catalogue, support tab data, news CTA and configurable social links
+shop.ensure_user(2, "Анна", username="anna_market")
+assert post("/api/language", 2, lang="en")[1]["username"] == "anna_market"
+assert post("/api/state", 2)[1]["lang"] == "en"
+cat_en = A("save_category", name="Игры EN", name_en="Games", parent_id=0, icon="game", color="#123456", image_id=0)[1]["id"]
+prod_en = A("save_product", **{**form, "category_id": cat_en, "title": "Тестовый товар", "title_en": "Test product",
+                                  "subtitle": "Подзаголовок", "subtitle_en": "Subtitle", "description": "Описание",
+                                  "description_en": "Description", "ask_en": "Player ID", "warranty_en": "24-hour warranty"})[1]["id"]
+state_en = post("/api/state", 2)[1]
+assert next(p for p in state_en["products"] if p["id"] == prod_en)["title_en"] == "Test product"
+assert next(c for c in state_en["categories"] if c["id"] == cat_en)["name_en"] == "Games"
+news_id = A("save_news", title="Новость", body="Текст", title_en="News", body_en="Text", image_url="https://example.com/a.jpg",
+            link_url="https://example.com/details", cta_text="Подробнее", cta_text_en="Read more", sort=12, active=True)[1]["id"]
+news_row = db.one("SELECT * FROM announcements WHERE id=?", news_id)
+assert news_row["cta_text_en"] == "Read more" and news_row["sort"] == 12
+s = A("settings")[1]
+s["methods"] = {m["id"]: m for m in s["methods"]}
+s["social_tiktok"] = "https://www.tiktok.com/@balun"
+s["social_instagram"] = "https://instagram.com/balun"
+s["social_telegram"] = "https://t.me/balun"
+s["social_whatsapp"] = "https://wa.me/123456789"
+s["about_en"] = "About Balun Market"
+s["announce_en"] = "Welcome"
+assert A("save_settings", **s)[0] == 200
+state_en = post("/api/state", 2)[1]
+assert state_en["socials"]["social_tiktok"] == "https://www.tiktok.com/@balun"
+assert state_en["about_en"] == "About Balun Market" and state_en["announce_en"] == "Welcome"
+assert isinstance(state_en["transactions"], list) and isinstance(state_en["support"], list)
 srv.shutdown()
 
 if __name__ == "__main__":

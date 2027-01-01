@@ -7,11 +7,11 @@ from contextlib import contextmanager
 import config
 
 SCHEMA = """
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT, balance INTEGER NOT NULL DEFAULT 0,
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT, username TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT 'ru', balance INTEGER NOT NULL DEFAULT 0,
   currency TEXT NOT NULL DEFAULT 'RUB', ref_by INTEGER, api_key TEXT UNIQUE, created INTEGER);
-CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY, category TEXT, title TEXT, subtitle TEXT,
-  description TEXT, price INTEGER NOT NULL CHECK(price>0), color TEXT, icon TEXT,
-  warranty TEXT, active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY, category TEXT, title TEXT, title_en TEXT NOT NULL DEFAULT '', subtitle TEXT, subtitle_en TEXT NOT NULL DEFAULT '',
+  description TEXT, description_en TEXT NOT NULL DEFAULT '', price INTEGER NOT NULL CHECK(price>0), color TEXT, icon TEXT,
+  warranty TEXT, warranty_en TEXT NOT NULL DEFAULT '', ask_en TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS stock(id INTEGER PRIMARY KEY, product_id INTEGER, content TEXT, order_id INTEGER);
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, user_id INTEGER, product_id INTEGER,
   price INTEGER, content TEXT, created INTEGER);
@@ -31,14 +31,15 @@ CREATE TABLE IF NOT EXISTS promos(code TEXT PRIMARY KEY, kind TEXT, value INTEGE
   used INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS promo_uses(code TEXT, user_id INTEGER, PRIMARY KEY(code, user_id));
 CREATE TABLE IF NOT EXISTS favorites(user_id INTEGER, product_id INTEGER, PRIMARY KEY(user_id, product_id));
-CREATE TABLE IF NOT EXISTS categories(id INTEGER PRIMARY KEY, name TEXT NOT NULL, parent_id INTEGER NOT NULL DEFAULT 0,
+CREATE TABLE IF NOT EXISTS categories(id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_en TEXT NOT NULL DEFAULT '', parent_id INTEGER NOT NULL DEFAULT 0,
   image_id INTEGER NOT NULL DEFAULT 0, icon TEXT NOT NULL DEFAULT 'box', color TEXT NOT NULL DEFAULT '#5b8def',
   sort INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS images(id INTEGER PRIMARY KEY AUTOINCREMENT, data BLOB, created INTEGER);
 CREATE TABLE IF NOT EXISTS announcements(
   id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
   title_en TEXT NOT NULL DEFAULT '', body_en TEXT NOT NULL DEFAULT '', image_url TEXT NOT NULL DEFAULT '', link_url TEXT NOT NULL DEFAULT '',
-  active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+  active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL,
+  cta_text TEXT NOT NULL DEFAULT '', cta_text_en TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS ix_stock ON stock(product_id, order_id);
 CREATE INDEX IF NOT EXISTS ix_orders_user ON orders(user_id);
@@ -65,8 +66,16 @@ def migrate():
     """Создаёт недостающие таблицы и колонки."""
     _conn.executescript("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;" + SCHEMA)
     for table, column in (("products", "old_price INTEGER NOT NULL DEFAULT 0"),
+                          ("products", "title_en TEXT NOT NULL DEFAULT ''"),
+                          ("products", "subtitle_en TEXT NOT NULL DEFAULT ''"),
+                          ("products", "description_en TEXT NOT NULL DEFAULT ''"),
+                          ("products", "ask_en TEXT NOT NULL DEFAULT ''"),
+                          ("products", "warranty_en TEXT NOT NULL DEFAULT ''"),
+                          ("categories", "name_en TEXT NOT NULL DEFAULT ''"),
                           ("products", "pinned INTEGER NOT NULL DEFAULT 0"),
                           ("users", "banned INTEGER NOT NULL DEFAULT 0"),
+                          ("users", "username TEXT NOT NULL DEFAULT ''"),
+                          ("users", "lang TEXT NOT NULL DEFAULT 'ru'"),
                           ("orders", "refunded INTEGER NOT NULL DEFAULT 0"),
                           ("products", "kind TEXT NOT NULL DEFAULT 'code'"),
                           ("products", "content TEXT NOT NULL DEFAULT ''"),
@@ -80,7 +89,7 @@ def migrate():
             _conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")  # обновление старой базы
         except sqlite3.OperationalError:
             pass
-    for column in ("title_en TEXT NOT NULL DEFAULT ''", "body_en TEXT NOT NULL DEFAULT ''"):
+    for column in ("title_en TEXT NOT NULL DEFAULT ''", "body_en TEXT NOT NULL DEFAULT ''", "cta_text TEXT NOT NULL DEFAULT ''", "cta_text_en TEXT NOT NULL DEFAULT ''"):
         try:
             _conn.execute(f"ALTER TABLE announcements ADD COLUMN {column}")
         except sqlite3.OperationalError:
@@ -94,7 +103,12 @@ STYLE = {"Игры": ("game", "#2fb38a"), "Нейросети": ("ai", "#8a6cf0"
 
 
 def link_categories():
-    """Товары со старым текстовым названием раздела получают настоящий раздел."""
+    """Link legacy product categories and seed English labels for built-in categories."""
+    category_en = {"Игры": "Games", "Нейросети": "AI tools", "Игровая валюта": "Game currency",
+                   "Подарочные карты": "Gift cards", "Софт": "Software", "Подписки": "Subscriptions",
+                   "Гайды и файлы": "Guides and files", "Услуги": "Services", "Разное": "Other"}
+    for ru, en in category_en.items():
+        _conn.execute("UPDATE categories SET name_en=? WHERE name=? AND (name_en='' OR name_en IS NULL)", (en, ru))
     for row in q("SELECT DISTINCT category FROM products WHERE category_id=0 AND active>=0"):
         name = row["category"] or "Разное"
         found = one("SELECT id FROM categories WHERE name=? AND parent_id=0", name)

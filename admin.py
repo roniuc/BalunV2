@@ -51,6 +51,8 @@ def products(_, __):
 def save_product(_, b):
     text = lambda k, n: str(b.get(k, "")).strip()[:n]
     title = text("title", 60)
+    title_en, subtitle_en, description_en = text("title_en", 60), text("subtitle_en", 80), text("description_en", 1000)
+    ask_en, warranty_en = text("ask_en", 80), text("warranty_en", 60)
     cat = db.one("SELECT * FROM categories WHERE id=?", int(b.get("category_id") or 0))
     need(title and cat, "Нужны название и раздел")
     category, image_id = cat["name"], int(b.get("image_id") or 0)
@@ -59,11 +61,10 @@ def save_product(_, b):
     color = text("color", 7)
     need(re.fullmatch(r"#[0-9a-fA-F]{6}", color), "Цвет вида #7b5cff")
     icon = b.get("icon") if b.get("icon") in ICONS else "box"
-    values = (category, title, text("subtitle", 80), text("description", 1000), price, old, color, icon,
-              text("warranty", 60), int(bool(b.get("active"))), int(bool(b.get("pinned"))),
-              b.get("kind") if b.get("kind") in KINDS else "code", text("content", 2000), text("ask", 80),
-              cat["id"], image_id)
-    columns = "category,title,subtitle,description,price,old_price,color,icon,warranty,active,pinned,kind,content,ask,category_id,image_id"
+    values = (category, title, title_en, text("subtitle", 80), subtitle_en, text("description", 1000), description_en,
+              price, old, color, icon, text("warranty", 60), warranty_en, ask_en, int(bool(b.get("active"))), int(bool(b.get("pinned"))),
+              b.get("kind") if b.get("kind") in KINDS else "code", text("content", 2000), text("ask", 80), cat["id"], image_id)
+    columns = "category,title,title_en,subtitle,subtitle_en,description,description_en,price,old_price,color,icon,warranty,warranty_en,ask_en,active,pinned,kind,content,ask,category_id,image_id"
     if b.get("id"):
         db.run(f"UPDATE products SET {','.join(c + '=?' for c in columns.split(','))} WHERE id=? AND active>=0",
                *values, int(b["id"]))
@@ -92,7 +93,9 @@ def add_stock(_, b):
         c.executemany("INSERT INTO stock(product_id,content) VALUES(?,?)", [(p["id"], x[:1000]) for x in codes])
     if p["active"]:
         for w in db.q("SELECT user_id FROM waitlist WHERE product_id=?", p["id"]):
-            tg.send_later(w["user_id"], f"🔔 {p['title']} снова в наличии. Откройте приложение через /start")
+            u = db.one("SELECT lang FROM users WHERE id=?", w["user_id"]) or {}
+            message = f"🔔 {p['title']} is back in stock. Open the app with /start" if u.get("lang") == "en" else f"🔔 {p['title']} снова в наличии. Откройте приложение через /start"
+            tg.send_later(w["user_id"], message)
         db.run("DELETE FROM waitlist WHERE product_id=?", p["id"])
     return {"added": len(codes)}
 
@@ -104,7 +107,7 @@ def delete_stock(_, b):
 
 def orders(_, b):
     q = str(b.get("q", "")).strip()
-    return {"items": db.q("""SELECT o.*, p.title, p.kind, u.name FROM orders o JOIN products p ON p.id=o.product_id
+    return {"items": db.q("""SELECT o.*, p.title, p.title_en, p.kind, u.name FROM orders o JOIN products p ON p.id=o.product_id
         JOIN users u ON u.id=o.user_id WHERE ?='' OR CAST(o.id AS TEXT)=? OR CAST(o.user_id AS TEXT)=?
         ORDER BY (o.status='pending' AND o.refunded=0) DESC, o.id DESC LIMIT 50""", q, q, q)}
 
@@ -130,14 +133,16 @@ def refund(admin_id, b):
         c.execute("DELETE FROM ref_rewards WHERE order_id=? AND paid=0", (o["id"],))
         c.execute("INSERT INTO balance_log(user_id,amount,reason,admin_id,created) VALUES(?,?,?,?,?)",
                   (o["user_id"], o["price"], f"Возврат заказа №{o['id']}", admin_id, db.now()))
-    tg.send_later(o["user_id"], f"↩️ Возврат за заказ №{o['id']}: {shop.money(o['price'])} на баланс")
+    u = db.one("SELECT lang FROM users WHERE id=?", o["user_id"]) or {}
+    message = f"↩️ Refund for order #{o['id']}: {shop.money(o['price'])} has been added to your balance." if u.get("lang") == "en" else f"↩️ Возврат за заказ №{o['id']}: {shop.money(o['price'])} на баланс"
+    tg.send_later(o["user_id"], message)
     return {}
 
 
 def users(_, b):
     q = str(b.get("q", "")).strip().lower()
-    rows = db.q("SELECT id,name,balance,banned,created FROM users ORDER BY created DESC")
-    return {"items": [u for u in rows if q in str(u["id"]) or q in (u["name"] or "").lower()][:50]}
+    rows = db.q("SELECT id,name,username,balance,banned,created FROM users ORDER BY created DESC")
+    return {"items": [u for u in rows if q in str(u["id"]) or q in (u["name"] or "").lower() or q in (u["username"] or "").lower()][:50]}
 
 
 def balance(admin_id, b):
@@ -149,7 +154,9 @@ def balance(admin_id, b):
         need(changed, "Баланс не может стать отрицательным")
         c.execute("INSERT INTO balance_log(user_id,amount,reason,admin_id,created) VALUES(?,?,?,?,?)",
                   (uid, amount, str(b.get("reason", ""))[:100], admin_id, db.now()))
-    tg.send_later(uid, f"💰 Баланс изменён: {'+' if amount > 0 else '−'}{shop.money(abs(amount))}")
+    u = db.one("SELECT lang FROM users WHERE id=?", uid) or {}
+    message = f"💰 Balance updated: {'+' if amount > 0 else '−'}{shop.money(abs(amount))}" if u.get("lang") == "en" else f"💰 Баланс изменён: {'+' if amount > 0 else '−'}{shop.money(abs(amount))}"
+    tg.send_later(uid, message)
     return {}
 
 
@@ -184,7 +191,8 @@ def reply(_, b):
     uid, text = int(b["id"]), str(b["text"]).strip()[:2000]
     need(text and db.one("SELECT 1 x FROM users WHERE id=?", uid), "Пустое сообщение")
     db.run("INSERT INTO support(user_id,from_admin,text,created) VALUES(?,1,?,?)", uid, text, db.now())
-    tg.send_later(uid, f"💬 Поддержка:\n{text}")
+    u = db.one("SELECT lang FROM users WHERE id=?", uid) or {}
+    tg.send_later(uid, (f"💬 Support:\n{text}" if u.get("lang") == "en" else f"💬 Поддержка:\n{text}"))
     return {}
 
 
@@ -241,6 +249,7 @@ def categories(_, __):
 
 def save_category(_, b):
     name = str(b.get("name", "")).strip()[:30]
+    name_en = str(b.get("name_en", "")).strip()[:30]
     need(name, "Введите название раздела")
     cid, parent = int(b.get("id") or 0), int(b.get("parent_id") or 0)
     if parent:  # только два уровня: раздел и подраздел
@@ -250,13 +259,13 @@ def save_category(_, b):
     color = str(b.get("color", ""))
     need(re.fullmatch(r"#[0-9a-fA-F]{6}", color), "Неверный цвет")
     icon = b.get("icon") if b.get("icon") in ICONS else "box"
-    values = (name, parent, int(b.get("image_id") or 0), icon, color)
+    values = (name, name_en, parent, int(b.get("image_id") or 0), icon, color)
     if cid:
-        db.run("UPDATE categories SET name=?,parent_id=?,image_id=?,icon=?,color=? WHERE id=?", *values, cid)
+        db.run("UPDATE categories SET name=?,name_en=?,parent_id=?,image_id=?,icon=?,color=? WHERE id=?", *values, cid)
         db.run("UPDATE products SET category=? WHERE category_id=?", name, cid)
     else:
         top = db.one("SELECT COALESCE(MAX(sort),0) n FROM categories")["n"]
-        cid = db.run("INSERT INTO categories(name,parent_id,image_id,icon,color,sort) VALUES(?,?,?,?,?,?)",
+        cid = db.run("INSERT INTO categories(name,name_en,parent_id,image_id,icon,color,sort) VALUES(?,?,?,?,?,?,?)",
                      *values, top + 1)
     clean_images()
     return {"id": cid}
@@ -323,23 +332,29 @@ def banner(admin_id, b):
     return {}
 
 
-TEXTS = {"shop_name": 40, "welcome": 300, "btn_app": 40, "btn_about": 30, "btn_support": 30}
+TEXTS = {"shop_name": 40, "welcome": 300, "welcome_en": 300, "btn_app": 40, "btn_about": 30, "btn_support": 30}
 
 
 def settings(_, __):
-    keys = ("announce", "about", "support_username", "maintenance", "ref_percent", "usd_rate", "channel_url",
-            "accent", "stars_rate", "low_stock", "notify_sales", "notify_payments", "banner_id", *TEXTS)
+    keys = ("announce", "announce_en", "about", "about_en", "support_username", "maintenance", "ref_percent", "usd_rate", "channel_url",
+            "accent", "stars_rate", "low_stock", "notify_sales", "notify_payments", "banner_id",
+            "social_tiktok", "social_instagram", "social_telegram", "social_whatsapp", *TEXTS)
     return {**{k: shop.setting(k) for k in keys}, "methods": shop.methods()}
 
 
 def save_settings(_, b):
     clean = {
-        "announce": str(b["announce"]).strip()[:200], "about": str(b["about"]).strip()[:1500],
+        "announce": str(b["announce"]).strip()[:200], "announce_en": str(b.get("announce_en", "")).strip()[:200], "about": str(b["about"]).strip()[:1500],
+        "about_en": str(b.get("about_en", "")).strip()[:1500],
         "support_username": str(b["support_username"]).strip().lstrip("@"), "maintenance": bool(b["maintenance"]),
         "ref_percent": number(b["ref_percent"], 0, 50), "usd_rate": number(b["usd_rate"], 1, 10000),
         "stars_rate": number(b["stars_rate"], 0.1, 100), "low_stock": int(number(b["low_stock"], 0, 1000)),
         "notify_sales": bool(b["notify_sales"]), "notify_payments": bool(b["notify_payments"]),
         "channel_url": str(b["channel_url"]).strip()[:200], "accent": str(b["accent"]),
+        "social_tiktok": str(b.get("social_tiktok", "")).strip()[:200],
+        "social_instagram": str(b.get("social_instagram", "")).strip()[:200],
+        "social_telegram": str(b.get("social_telegram", "")).strip()[:200],
+        "social_whatsapp": str(b.get("social_whatsapp", "")).strip()[:200],
         **{k: str(b[k]).strip()[:n] for k, n in TEXTS.items()},
         "methods": {k: {"enabled": bool(v["enabled"]), "fee": number(v["fee"], 0, 50),
                         "min": int(number(v["min"], 10, 100_000))}
@@ -350,6 +365,8 @@ def save_settings(_, b):
     need(re.fullmatch(r"#[0-9a-fA-F]{6}", clean["accent"]), "Неверный цвет")
     need(not clean["channel_url"] or re.fullmatch(r"https://t\.me/[\w+/-]+", clean["channel_url"]),
          "Ссылка на канал вида https://t.me/name")
+    for key in ("social_tiktok", "social_instagram", "social_telegram", "social_whatsapp"):
+        need(not clean[key] or re.fullmatch(r"https://[^\s\"'<>]+", clean[key]), "Ссылки на соцсети должны начинаться с https://")
     for key, value in clean.items():
         shop.set_setting(key, value)
     return {}
@@ -369,16 +386,19 @@ def save_news(_, b):
     link_url = str(b.get("link_url", "")).strip()[:500]
     need(title, "Введите заголовок новости")
     for value, label in ((image_url, "изображения"), (link_url, "ссылки")):
-        need(not value or (len(value) <= 500 and re.fullmatch(r"https://[^\\s\"'<>;()]+", value)),
+        need(not value or (len(value) <= 500 and re.fullmatch(r"https://[^\s\"'<>;()]+", value)),
              f"URL {label} должен быть безопасной HTTPS-ссылкой")
+    cta_text = str(b.get("cta_text", "")).strip()[:40]
+    cta_text_en = str(b.get("cta_text_en", "")).strip()[:40]
+    sort = int(number(b.get("sort", 0), -10000, 10000))
     active = int(bool(b.get("active", True)))
     if b.get("id"):
-        db.run("UPDATE announcements SET title=?,body=?,title_en=?,body_en=?,image_url=?,link_url=?,active=? WHERE id=?",
-               title, body, title_en, body_en, image_url, link_url, active, int(b["id"]))
+        db.run("UPDATE announcements SET title=?,body=?,title_en=?,body_en=?,image_url=?,link_url=?,active=?,cta_text=?,cta_text_en=?,sort=? WHERE id=?",
+               title, body, title_en, body_en, image_url, link_url, active, cta_text, cta_text_en, sort, int(b["id"]))
         return {"id": int(b["id"])}
-    sort = db.one("SELECT COALESCE(MAX(sort),0)+1 n FROM announcements")["n"]
-    return {"id": db.run("INSERT INTO announcements(title,body,title_en,body_en,image_url,link_url,active,sort,created) VALUES(?,?,?,?,?,?,?,?,?)",
-                         title, body, title_en, body_en, image_url, link_url, active, sort, db.now())}
+    sort = sort or db.one("SELECT COALESCE(MAX(sort),0)+1 n FROM announcements")["n"]
+    return {"id": db.run("INSERT INTO announcements(title,body,title_en,body_en,image_url,link_url,active,sort,created,cta_text,cta_text_en) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                         title, body, title_en, body_en, image_url, link_url, active, sort, db.now(), cta_text, cta_text_en)}
 
 
 def delete_news(_, b):

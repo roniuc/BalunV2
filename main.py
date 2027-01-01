@@ -16,7 +16,6 @@ import web
 def background():
     while True:
         try:
-            shop.pay_referrals()
             shop.check_crypto()
             shop.check_cardlink()
             shop.check_xrocket()

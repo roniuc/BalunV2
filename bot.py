@@ -15,28 +15,49 @@ banner_id = None
 files = {}         # админ -> присланный файл, который ждёт привязки
 
 
-def menu_kb():
-    app = {"text": shop.setting("btn_app"), "style": "primary"}
+def user_lang(uid):
+    row = db.one("SELECT lang FROM users WHERE id=?", uid)
+    return row.get("lang", "ru") if row else "ru"
+
+
+def tr(uid, ru, en):
+    return en if user_lang(uid) == "en" else ru
+
+
+def update_menu(uid):
+    if config.WEBAPP_URL:
+        return tg.call("setChatMenuButton", chat_id=uid, menu_button={"type": "web_app", "text": tr(uid, "Открыть", "Open"),
+                                                                         "web_app": {"url": config.WEBAPP_URL + "/"}})
+    return None
+
+
+def menu_kb(uid=None):
+    app = {"text": tr(uid, "✨ Открыть", "✨ Open") if uid else "✨ Open", "style": "primary"}
     if config.WEBAPP_URL:
         app["web_app"] = {"url": config.WEBAPP_URL + "/"}
     else:
         app["callback_data"] = "nourl"
-    kb = [[app], [{"text": shop.setting("btn_about"), "callback_data": "about"},
-                  {"text": shop.setting("btn_support"), "callback_data": "support"}]]
+    kb = [[app], [{"text": tr(uid, "О нас", "About") if uid else "About", "callback_data": "about"},
+                  {"text": tr(uid, "Поддержка", "Support") if uid else "Support", "callback_data": "support"}]]
     if shop.setting("channel_url"):
-        kb.append([{"text": "📣 Наш канал", "url": shop.setting("channel_url")}])
+        kb.append([{"text": tr(uid, "📣 Наш канал", "📣 Our channel") if uid else "📣 Our channel", "url": shop.setting("channel_url")}])
     return kb
 
 
-BACK = [[{"text": "‹ Назад", "callback_data": "home"}]]
+def back_kb(uid):
+    return [[{"text": tr(uid, "‹ Назад", "‹ Back"), "callback_data": "home"}]]
 
 
 def home(uid, msg=None):
     global banner_id
     if msg:
         tg.call("deleteMessage", chat_id=uid, message_id=msg["message_id"])
-    caption = f"{shop.setting('shop_name')}\n{shop.setting('welcome')}"
-    params = dict(chat_id=uid, caption=caption, reply_markup={"inline_keyboard": menu_kb()})
+    caption = f"{shop.setting('shop_name')}\n{shop.setting('welcome_en') if user_lang(uid) == 'en' else shop.setting('welcome')}"
+    # Telegram menu button is configured per chat so its label follows the user's language.
+    if config.WEBAPP_URL:
+        tg.call("setChatMenuButton", chat_id=uid, menu_button={"type": "web_app", "text": tr(uid, "Открыть", "Open"),
+                                                                 "web_app": {"url": config.WEBAPP_URL + "/"}})
+    params = dict(chat_id=uid, caption=caption, reply_markup={"inline_keyboard": menu_kb(uid)})
     photo = shop.setting("banner_id") or banner_id
     if photo:
         res = tg.call("sendPhoto", photo=photo, **params)
@@ -46,7 +67,7 @@ def home(uid, msg=None):
         if res and res.get("photo"):
             banner_id = res["photo"][-1]["file_id"]
     if not res:
-        tg.send(uid, caption, menu_kb())
+        tg.send(uid, caption, menu_kb(uid))
 
 
 def screen(uid, msg, text, kb):
@@ -59,26 +80,27 @@ def screen(uid, msg, text, kb):
 
 def on_callback(cq):
     uid = cq["from"]["id"]
-    shop.ensure_user(uid, cq["from"].get("first_name", ""))
+    shop.ensure_user(uid, cq["from"].get("first_name", ""), username=cq["from"].get("username"), language=cq["from"].get("language_code", "ru"))
     msg, data = cq.get("message"), cq.get("data", "")
     waiting.pop(uid, None)
     note = None
     if data == "about":
-        screen(uid, msg, shop.setting("about"), BACK)
+        screen(uid, msg, shop.setting("about_en") if user_lang(uid) == "en" else shop.setting("about"), back_kb(uid))
     elif data == "support":
         waiting[uid] = "support"
         name = shop.setting("support_username")
-        kb = ([[{"text": "Написать оператору", "url": f"https://t.me/{name}"}]] if name else []) + BACK
-        screen(uid, msg, "💬 Поддержка\n\nНапишите вопрос одним сообщением, ответим прямо здесь.\n"
-                         "Пароли и коды не присылайте.", kb)
+        kb = ([[{"text": tr(uid, "Написать оператору", "Contact an agent"), "url": f"https://t.me/{name}"}]] if name else []) + back_kb(uid)
+        message = ("💬 Support\n\nSend your question in one message. We will reply here.\nNever send passwords or verification codes." if user_lang(uid) == "en"
+                   else "💬 Поддержка\n\nНапишите вопрос одним сообщением, ответим прямо здесь.\nПароли и коды не присылайте.")
+        screen(uid, msg, message, kb)
     elif data.startswith("rate:"):
         try:
             _, order, stars = data.split(":")
             shop.add_review(uid, int(order), int(stars))
             waiting[uid] = f"review:{order}"
-            note = "Спасибо! Отзыв можно написать сообщением"
+            note = tr(uid, "Спасибо! Отзыв можно написать сообщением", "Thanks! You can add a written review in a message")
         except (ValueError, shop.ShopError):
-            note = "Заказ не найден"
+            note = tr(uid, "Заказ не найден", "Purchase not found")
     elif data.startswith(("fput:", "fnew", "fcat:")):
         if uid in config.ADMIN_IDS:
             file_action(uid, data)
@@ -182,14 +204,14 @@ def on_message(m):
     cmd, _, args = text.partition(" ")
     if cmd == "/start":
         ref = args[4:] if args.startswith("ref_") else ""
-        shop.ensure_user(uid, m["from"].get("first_name", ""), int(ref) if ref.isdigit() else None)
+        shop.ensure_user(uid, m["from"].get("first_name", ""), None, m["from"].get("username"), m["from"].get("language_code", "ru"))
         waiting.pop(uid, None)
         home(uid)
         return
-    shop.ensure_user(uid, m["from"].get("first_name", ""))
+    shop.ensure_user(uid, m["from"].get("first_name", ""), username=m["from"].get("username"), language=m["from"].get("language_code", "ru"))
     if cmd == "/paysupport":
         waiting[uid] = "support"
-        tg.send(uid, "Опишите проблему с платежом одним сообщением.", BACK)
+        tg.send(uid, tr(uid, "Опишите проблему с платежом одним сообщением.", "Describe your payment issue in one message."), back_kb(uid))
         return
     if cmd == "/reply" and uid in config.ADMIN_IDS:
         to, _, answer = args.partition(" ")
@@ -203,12 +225,12 @@ def on_message(m):
     elif state == "support" and text:
         try:
             shop.support_message(uid, text)
-            tg.send(uid, "Отправлено, ответим здесь.", BACK)
+            tg.send(uid, tr(uid, "Отправлено, ответим здесь.", "Message sent. We will reply here."), back_kb(uid))
         except shop.ShopError as e:
-            tg.send(uid, str(e), BACK)
+            tg.send(uid, str(e), back_kb(uid))
     elif state.startswith("review:") and text:
         db.run("UPDATE reviews SET text=? WHERE order_id=? AND user_id=?", text[:500], int(state[7:]), uid)
-        tg.send(uid, "Отзыв сохранён", BACK)
+        tg.send(uid, tr(uid, "Отзыв сохранён", "Review saved"), back_kb(uid))
     else:
         home(uid)
 
@@ -244,9 +266,6 @@ def poll():
     if not me:
         raise SystemExit("Не удалось подключиться: проверьте BOT_TOKEN и сеть")
     bot_username = me["username"]
-    if config.WEBAPP_URL:
-        tg.call("setChatMenuButton", menu_button={"type": "web_app", "text": "Магазин",
-                                                   "web_app": {"url": config.WEBAPP_URL + "/"}})
     offset = 0
     while True:
         updates = tg.call("getUpdates", offset=offset, timeout=30, _timeout=40)

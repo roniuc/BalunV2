@@ -21,6 +21,8 @@ class ShopError(Exception):
 DEFAULTS = {"announce": "", "support_username": "", "maintenance": False, "ref_percent": config.REF_PERCENT,
             "usd_rate": config.USD_RATE, "methods": {},
             "shop_name": config.SHOP_NAME, "welcome": "Игровые товары и подписки на нейросети 🎈",
+            "welcome_en": "Games, digital goods and subscriptions 🎈", "announce_en": "", "about_en": "Balun Market — digital goods, game items and subscriptions. Instant delivery after payment.",
+            "social_tiktok": "", "social_instagram": "", "social_telegram": "", "social_whatsapp": "",
             "btn_app": "✨️ Открыть приложение", "btn_about": "О нас", "btn_support": "Поддержка",
             "channel_url": "", "banner_id": "", "accent": "#ff6b57", "stars_rate": 1.0,
             "low_stock": 3, "notify_sales": True, "notify_payments": True, "last_backup": 0,
@@ -76,7 +78,7 @@ def discount(uid, code):
 
 
 def categories():
-    return db.q("SELECT id,name,parent_id,image_id,icon,color FROM categories ORDER BY sort, id")
+    return db.q("SELECT id,name,name_en,parent_id,image_id,icon,color FROM categories ORDER BY sort, id")
 
 
 def toggle_favorite(uid, pid):
@@ -103,11 +105,19 @@ def check_banned(uid):
         raise ShopError("Доступ ограничен. Напишите в поддержку.")
 
 
-def ensure_user(uid, name="", ref=None):
-    if not db.one("SELECT 1 x FROM users WHERE id=?", uid):
+def ensure_user(uid, name="", ref=None, username=None, language=None):
+    """Create/update Telegram profile metadata without changing balances or referral attribution."""
+    language = ("en" if str(language).lower().startswith("en") else "ru") if language is not None else None
+    existing = db.one("SELECT id FROM users WHERE id=?", uid)
+    if not existing:
         if ref == uid or not db.one("SELECT 1 x FROM users WHERE id=?", ref or 0):
             ref = None
-        db.run("INSERT OR IGNORE INTO users(id,name,ref_by,created) VALUES(?,?,?,?)", uid, name, ref, db.now())
+        db.run("INSERT OR IGNORE INTO users(id,name,username,lang,ref_by,created) VALUES(?,?,?,?,?,?)",
+               uid, name or "", username or "", language or "ru", ref, db.now())
+    else:
+        if name or username is not None:
+            db.run("UPDATE users SET name=CASE WHEN ?<>'' THEN ? ELSE name END, username=COALESCE(?,username) WHERE id=?",
+                   name or "", name or "", username, uid)
     return db.one("SELECT * FROM users WHERE id=?", uid)
 
 
@@ -122,23 +132,30 @@ def products():
       WITH s AS (SELECT product_id, COUNT(*) n FROM stock WHERE order_id IS NULL GROUP BY product_id),
            o AS (SELECT product_id, COUNT(*) n FROM orders WHERE refunded=0 GROUP BY product_id),
            r AS (SELECT product_id, COUNT(*) n, ROUND(AVG(stars),1) a FROM reviews GROUP BY product_id)
-      SELECT p.id, p.category, p.title, p.subtitle, p.description, p.price, p.old_price, p.color, p.icon,
-        p.warranty, p.active, p.pinned, p.kind, p.ask, p.category_id, p.image_id,   -- content покупателю не отдаём
+      SELECT p.id, p.category, p.title, p.title_en, p.subtitle, p.subtitle_en, p.description, p.description_en, p.price, p.old_price, p.color, p.icon,
+        p.warranty, p.warranty_en, p.ask, p.ask_en, p.active, p.pinned, p.kind, p.category_id, p.image_id,   -- content покупателю не отдаём
         CASE WHEN p.kind='code' THEN COALESCE(s.n,0) WHEN p.kind='manual' OR p.content<>'' THEN 999 ELSE 0 END stock, COALESCE(o.n,0) sold, COALESCE(r.n,0) reviews, r.a rating
       FROM products p LEFT JOIN s ON s.product_id=p.id LEFT JOIN o ON o.product_id=p.id
       LEFT JOIN r ON r.product_id=p.id WHERE p.active=1 ORDER BY p.pinned DESC, sold DESC, p.id""")
 
 
 def deliver(uid, order_id, title, kind, content):
-    """Отправляет купленное в чат."""
+    """Deliver a purchased item with customer-facing text in their selected language."""
+    user = db.one("SELECT lang FROM users WHERE id=?", uid) or {}
+    en = user.get("lang") == "en"
+    product = db.one("SELECT title_en FROM products WHERE id=(SELECT product_id FROM orders WHERE id=?)", order_id)
+    if en and product and product.get("title_en"):
+        title = product["title_en"]
     rate = [[{"text": f"{n}★", "callback_data": f"rate:{order_id}:{n}"} for n in range(1, 6)]]
     if kind == "manual":
-        tg.send_later(uid, f"🕐 Заказ №{order_id}: {title}\nПринят в работу, напишем, когда будет готово.")
+        message = f"🕐 Order #{order_id}: {title}\nYour order is being processed. We will message you when it is ready." if en else f"🕐 Заказ №{order_id}: {title}\nПринят в работу, напишем, когда будет готово."
+        tg.send_later(uid, message)
     elif kind == "file":
-        tg.later("sendDocument", chat_id=uid, document=content, caption=f"✅ Заказ №{order_id}: {title}",
-                 reply_markup={"inline_keyboard": rate})
+        caption = f"✅ Order #{order_id}: {title}" if en else f"✅ Заказ №{order_id}: {title}"
+        tg.later("sendDocument", chat_id=uid, document=content, caption=caption, reply_markup={"inline_keyboard": rate})
     else:
-        tg.send_later(uid, f"✅ Заказ №{order_id}: {title}\n\n{content}", rate)
+        message = f"✅ Order #{order_id}: {title}\n\n{content}" if en else f"✅ Заказ №{order_id}: {title}\n\n{content}"
+        tg.send_later(uid, message, rate)
 
 
 def buy(uid, product_ids, promo=None, info=""):
@@ -148,7 +165,6 @@ def buy(uid, product_ids, promo=None, info=""):
     check_banned(uid)
     if setting("maintenance") and uid not in config.ADMIN_IDS:
         raise ShopError("Идут технические работы, покупки скоро откроются")
-    percent = setting("ref_percent")
     result = []
     batch_id = secrets.token_hex(8)
     with db.tx() as c:
@@ -179,11 +195,6 @@ def buy(uid, product_ids, promo=None, info=""):
                                                       info.strip()[:500] if kind == "manual" else "", batch_id)).lastrowid
             if item:
                 c.execute("UPDATE stock SET order_id=? WHERE id=?", (oid, item["id"]))
-            ref = c.execute("SELECT ref_by FROM users WHERE id=?", (uid,)).fetchone()["ref_by"]
-            reward = int(price * percent / 100)
-            if ref and reward:
-                c.execute("INSERT INTO ref_rewards(referrer,order_id,amount,due) VALUES(?,?,?,?)",
-                          (ref, oid, reward, 2**40 if kind == "manual" else db.now() + config.REF_HOLD_MIN * 60))
             result.append({"id": oid, "title": p["title"], "content": content, "price": price, "pid": pid, "kind": kind})
     for o in result:
         deliver(uid, o["id"], o["title"], o["kind"], o["content"])
@@ -396,7 +407,9 @@ def complete_payment(pid, external_id=None):
         c.execute("UPDATE payments SET status='paid', external_id=COALESCE(?,external_id) WHERE id=?",
                   (external_id, pid))
         c.execute("UPDATE users SET balance=balance+? WHERE id=?", (p["amount"], p["user_id"]))
-    tg.send(p["user_id"], f"✅ Баланс пополнен на {money(p['amount'])}")
+    u = db.one("SELECT lang FROM users WHERE id=?", p["user_id"]) or {}
+    message = f"✅ Balance topped up by {money(p['amount'])}" if u.get("lang") == "en" else f"✅ Баланс пополнен на {money(p['amount'])}"
+    tg.send(p["user_id"], message)
     if setting("notify_payments"):
         notify_admins(f"💳 Пополнение №{pid}: {money(p['amount'])}, клиент {p['user_id']}")
     return True

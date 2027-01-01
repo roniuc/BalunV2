@@ -52,29 +52,38 @@ def state(uid):
     stats = db.one("SELECT COUNT(*) reviews, ROUND(AVG(stars),1) rating FROM reviews")
     return {
         "shop": shop.setting("shop_name"), "accent": shop.setting("accent"), "stars_rate": shop.setting("stars_rate"),
-        "favorites": [r["product_id"] for r in db.q("SELECT product_id FROM favorites WHERE user_id=?", uid)], "uid": uid, "balance": user["balance"], "currency": user["currency"],
+        "favorites": [r["product_id"] for r in db.q("SELECT product_id FROM favorites WHERE user_id=?", uid)], "uid": uid, "user_name": user.get("name") or "", "username": user.get("username") or "", "lang": user.get("lang", "ru"), "balance": user["balance"], "currency": user["currency"],
         "admin": uid in config.ADMIN_IDS, "usd_rate": shop.setting("usd_rate"),
-        "announce": shop.setting("announce"), "about": shop.setting("about"),
-        "news": db.q("SELECT id,title,body,title_en,body_en,image_url,link_url,created FROM announcements WHERE active=1 ORDER BY sort DESC,id DESC LIMIT 12"),
+        "announce": shop.setting("announce"), "announce_en": shop.setting("announce_en"), "about": shop.setting("about"), "about_en": shop.setting("about_en"),
+        "news": db.q("SELECT id,title,body,title_en,body_en,image_url,link_url,cta_text,cta_text_en,created FROM announcements WHERE active=1 ORDER BY sort DESC,id DESC LIMIT 12"),
+        "socials": {k: shop.setting(k) for k in ("social_tiktok", "social_instagram", "social_telegram", "social_whatsapp")},
         "support_username": shop.setting("support_username"), "maintenance": shop.setting("maintenance"),
         "products": shop.products(), "categories": shop.categories(), "stats": stats,
         "methods": [{k: m[k] for k in ("id", "name", "fee", "min", "ready")} for m in shop.methods() if m["enabled"]],
         "orders": db.q("""SELECT o.id,o.price,CASE WHEN p.kind='file' THEN '' ELSE o.content END content,
-                          o.created,o.refunded,o.status,o.info,o.batch_id,p.kind,p.title,p.subtitle,p.color,p.icon,o.product_id,
+                          o.created,o.refunded,o.status,o.info,o.batch_id,p.kind,
+                          CASE WHEN ?='en' AND p.title_en<>'' THEN p.title_en ELSE p.title END title,
+                          CASE WHEN ?='en' AND p.subtitle_en<>'' THEN p.subtitle_en ELSE p.subtitle END subtitle,
+                          p.color,p.icon,o.product_id,
                           EXISTS(SELECT 1 FROM reviews r WHERE r.order_id=o.id) reviewed
                           FROM orders o JOIN products p ON p.id=o.product_id WHERE user_id=?
-                          ORDER BY o.id DESC LIMIT 50""", uid),
-        "reviews": db.q("""SELECT r.stars,r.text,r.created,p.title FROM reviews r
-                           JOIN products p ON p.id=r.product_id ORDER BY r.created DESC LIMIT 20"""),
+                          ORDER BY o.id DESC LIMIT 50""", user.get("lang", "ru"), user.get("lang", "ru"), uid),
+        "transactions": db.q("""SELECT kind,amount,reason,created,ref FROM (
+          SELECT 'topup' kind, amount, CASE WHEN ?='en' THEN 'Balance top-up' ELSE 'Пополнение баланса' END reason, created, id ref
+            FROM payments WHERE user_id=? AND status='paid'
+          UNION ALL SELECT 'purchase' kind, -o.price amount,
+            CASE WHEN ?='en' THEN 'Purchase: ' ELSE 'Покупка: ' END ||
+            CASE WHEN ?='en' AND p.title_en<>'' THEN p.title_en ELSE p.title END reason, o.created, o.id ref
+            FROM orders o JOIN products p ON p.id=o.product_id WHERE o.user_id=?
+          UNION ALL SELECT 'adjustment' kind, amount, COALESCE(reason,CASE WHEN ?='en' THEN 'Balance adjustment' ELSE 'Корректировка баланса' END) reason, created, id ref
+            FROM balance_log WHERE user_id=?
+        ) ORDER BY created DESC LIMIT 100""", user.get("lang", "ru"), uid, user.get("lang", "ru"), user.get("lang", "ru"), uid, user.get("lang", "ru"), uid),
+        "reviews": db.q("""SELECT r.stars,r.text,r.created,
+                           CASE WHEN ?='en' AND p.title_en<>'' THEN p.title_en ELSE p.title END title
+                           FROM reviews r JOIN products p ON p.id=r.product_id ORDER BY r.created DESC LIMIT 20""", user.get("lang", "ru")),
         "waitlist": [r["product_id"] for r in db.q("SELECT product_id FROM waitlist WHERE user_id=?", uid)],
         "support": db.q("SELECT from_admin,text FROM support WHERE user_id=? ORDER BY id DESC LIMIT 30", uid)[::-1],
-        "ref": {
-            "link": f"https://t.me/{bot.bot_username}?start=ref_{uid}", "percent": shop.setting("ref_percent"),
-            "hold": config.REF_HOLD_MIN,
-            "friends": db.one("SELECT COUNT(*) n FROM users WHERE ref_by=?", uid)["n"],
-            "paid": db.one("SELECT COALESCE(SUM(amount),0) n FROM ref_rewards WHERE referrer=? AND paid=1", uid)["n"],
-            "pending": db.one("SELECT COALESCE(SUM(amount),0) n FROM ref_rewards WHERE referrer=? AND paid=0", uid)["n"],
-        },
+
     }
 
 
@@ -128,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/reseller/products":
             if not self.reseller():
                 return self.reply(401, {"error": "Неверный ключ"})
-            keys = ("id", "category", "title", "subtitle", "price", "stock")
+            keys = ("id", "category", "title", "title_en", "subtitle", "subtitle_en", "price", "stock")
             return self.reply(200, [{k: p[k] for k in keys} for p in shop.products()])
         self.reply(404, {"error": "not found"})
 
@@ -177,7 +186,9 @@ class Handler(BaseHTTPRequestHandler):
             if not tg_user:
                 return self.reply(401, {"error": "Откройте магазин из Telegram"})
             uid = tg_user["id"]
-            shop.ensure_user(uid, tg_user.get("first_name", ""))
+            existing_user = db.one("SELECT id FROM users WHERE id=?", uid)
+            shop.ensure_user(uid, tg_user.get("first_name", ""), username=tg_user.get("username"),
+                             language=None if existing_user else tg_user.get("language_code", "ru"))
             if path.startswith("/api/admin/"):
                 if uid not in config.ADMIN_IDS:
                     return self.reply(403, {"error": "Нет доступа"})
@@ -203,6 +214,9 @@ class Handler(BaseHTTPRequestHandler):
                 db.run("INSERT OR IGNORE INTO waitlist VALUES(?,?)", uid, int(body["id"]))
             elif path == "/api/currency" and body["currency"] in ("RUB", "USD"):
                 db.run("UPDATE users SET currency=? WHERE id=?", body["currency"], uid)
+            elif path == "/api/language" and body.get("lang") in ("ru", "en"):
+                db.run("UPDATE users SET lang=? WHERE id=?", body["lang"], uid)
+                bot.update_menu(uid)
             elif path == "/api/support":
                 shop.support_message(uid, str(body["text"]))
             elif path == "/api/review":
