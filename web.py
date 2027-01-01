@@ -55,11 +55,13 @@ def state(uid):
         "favorites": [r["product_id"] for r in db.q("SELECT product_id FROM favorites WHERE user_id=?", uid)], "uid": uid, "balance": user["balance"], "currency": user["currency"],
         "admin": uid in config.ADMIN_IDS, "usd_rate": shop.setting("usd_rate"),
         "announce": shop.setting("announce"), "about": shop.setting("about"),
+        "news": db.q("SELECT id,title,body,title_en,body_en,image_url,link_url,created FROM announcements WHERE active=1 ORDER BY sort DESC,id DESC LIMIT 12"),
         "support_username": shop.setting("support_username"), "maintenance": shop.setting("maintenance"),
         "products": shop.products(), "categories": shop.categories(), "stats": stats,
         "methods": [{k: m[k] for k in ("id", "name", "fee", "min", "ready")} for m in shop.methods() if m["enabled"]],
         "orders": db.q("""SELECT o.id,o.price,CASE WHEN p.kind='file' THEN '' ELSE o.content END content,
-                          o.created,o.refunded,o.status,o.info,o.batch_id,p.kind,p.title,p.subtitle,p.color,p.icon,o.product_id
+                          o.created,o.refunded,o.status,o.info,o.batch_id,p.kind,p.title,p.subtitle,p.color,p.icon,o.product_id,
+                          EXISTS(SELECT 1 FROM reviews r WHERE r.order_id=o.id) reviewed
                           FROM orders o JOIN products p ON p.id=o.product_id WHERE user_id=?
                           ORDER BY o.id DESC LIMIT 50""", uid),
         "reviews": db.q("""SELECT r.stars,r.text,r.created,p.title FROM reviews r

@@ -35,6 +35,11 @@ CREATE TABLE IF NOT EXISTS categories(id INTEGER PRIMARY KEY, name TEXT NOT NULL
   image_id INTEGER NOT NULL DEFAULT 0, icon TEXT NOT NULL DEFAULT 'box', color TEXT NOT NULL DEFAULT '#5b8def',
   sort INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS images(id INTEGER PRIMARY KEY AUTOINCREMENT, data BLOB, created INTEGER);
+CREATE TABLE IF NOT EXISTS announcements(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+  title_en TEXT NOT NULL DEFAULT '', body_en TEXT NOT NULL DEFAULT '', image_url TEXT NOT NULL DEFAULT '', link_url TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL
+);
 CREATE INDEX IF NOT EXISTS ix_stock ON stock(product_id, order_id);
 CREATE INDEX IF NOT EXISTS ix_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS ix_orders_product ON orders(product_id);
@@ -73,6 +78,11 @@ def migrate():
                           ("products", "image_id INTEGER NOT NULL DEFAULT 0")):
         try:
             _conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")  # обновление старой базы
+        except sqlite3.OperationalError:
+            pass
+    for column in ("title_en TEXT NOT NULL DEFAULT ''", "body_en TEXT NOT NULL DEFAULT ''"):
+        try:
+            _conn.execute(f"ALTER TABLE announcements ADD COLUMN {column}")
         except sqlite3.OperationalError:
             pass
     link_categories()

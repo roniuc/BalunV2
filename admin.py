@@ -355,8 +355,38 @@ def save_settings(_, b):
     return {}
 
 
+
+def news(_, __):
+    return {"items": db.q("SELECT * FROM announcements ORDER BY sort DESC,id DESC")}
+
+
+def save_news(_, b):
+    title = str(b.get("title", "")).strip()[:80]
+    body = str(b.get("body", "")).strip()[:500]
+    title_en = str(b.get("title_en", "")).strip()[:80]
+    body_en = str(b.get("body_en", "")).strip()[:500]
+    image_url = str(b.get("image_url", "")).strip()[:500]
+    link_url = str(b.get("link_url", "")).strip()[:500]
+    need(title, "Введите заголовок новости")
+    for value, label in ((image_url, "изображения"), (link_url, "ссылки")):
+        need(not value or (len(value) <= 500 and re.fullmatch(r"https://[^\\s\"'<>;()]+", value)),
+             f"URL {label} должен быть безопасной HTTPS-ссылкой")
+    active = int(bool(b.get("active", True)))
+    if b.get("id"):
+        db.run("UPDATE announcements SET title=?,body=?,title_en=?,body_en=?,image_url=?,link_url=?,active=? WHERE id=?",
+               title, body, title_en, body_en, image_url, link_url, active, int(b["id"]))
+        return {"id": int(b["id"])}
+    sort = db.one("SELECT COALESCE(MAX(sort),0)+1 n FROM announcements")["n"]
+    return {"id": db.run("INSERT INTO announcements(title,body,title_en,body_en,image_url,link_url,active,sort,created) VALUES(?,?,?,?,?,?,?,?,?)",
+                         title, body, title_en, body_en, image_url, link_url, active, sort, db.now())}
+
+
+def delete_news(_, b):
+    db.run("DELETE FROM announcements WHERE id=?", int(b["id"]))
+    return {}
+
 ACTIONS = {f.__name__: f for f in (
-    dashboard, products, save_product, delete_product, stock, add_stock, delete_stock, orders, complete_order, refund,
+    dashboard, news, save_news, delete_news, products, save_product, delete_product, stock, add_stock, delete_stock, orders, complete_order, refund,
     users, balance, ban, payments, confirm, threads, thread, reply, broadcast, settings, save_settings,
     promos, save_promo, toggle_promo, reviews, delete_review, log, categories, save_category, move_category, delete_category, upload_image, refund_stars, backup_now, banner)}
 
