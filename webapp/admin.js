@@ -19,12 +19,12 @@ window.Admin = (() => {
   const select = (id, label, options, value) => `<label for="${id}">${label}</label><select class="field" id="${id}">${options.map(([v, t]) => `<option value="${v}" ${String(v) === String(value) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   const picture = (id, color) => `<label>Обложка</label><div class="cover upload" id="preview" style="--c:${color}">${id ? img(id) : icon('box')}</div>
     <input type="hidden" id="image_id" value="${id || 0}"><input class="field" type="file" id="picture" accept="image/*" aria-label="Загрузить обложку">${id ? btn('noPicture', 'Убрать обложку', '', 'ghost') : ''}<div class="mt"></div>`;
-  const treeRow = c => `<div class="tree ${c.parent_id ? 'child' : ''}"><button class="item" data-admin="editCat" data-id="${c.id}">${sq(c)}<span class="grow"><b>${esc(c.name)}</b><small>Товаров: ${c.n}</small></span></button>
+  const treeRow = c => `<div class="tree ${c.parent_id ? 'child' : ''}"><button class="item" data-admin="editCat" data-id="${c.id}">${sq(c)}<span class="grow"><b>${esc(lang()==='en' && c.name_en ? c.name_en : c.name)}</b><small>Товаров: ${c.n}</small></span></button>
     <button class="mini" data-admin="moveCat" data-id="${c.id}" data-dir="-1" aria-label="Выше">↑</button><button class="mini" data-admin="moveCat" data-id="${c.id}" data-dir="1" aria-label="Ниже">↓</button>
     ${c.parent_id ? '' : `<button class="mini" data-admin="editCat" data-id="0" data-parent="${c.id}" aria-label="Добавить подраздел">＋</button>`}</div>`;
   let cats = [];
   // «Раздел → подраздел» одним списком
-  const catOptions = () => cats.filter(c => !c.parent_id).flatMap(c => [[c.id, c.name], ...cats.filter(s => s.parent_id === c.id).map(s => [s.id, '— ' + s.name])]);
+  const catOptions = () => cats.filter(c => !c.parent_id).flatMap(c => [[c.id, lang()==='en' && c.name_en ? c.name_en : c.name], ...cats.filter(s => s.parent_id === c.id).map(s => [s.id, '— ' + (lang()==='en' && s.name_en ? s.name_en : s.name)])]);
 
   const views = {
     dashboard() {
@@ -38,11 +38,11 @@ window.Admin = (() => {
     },
     news: () => btn('newNews', '＋ Создать новость') + (data.items.map(n => line('editNews', n.id, `<b>${esc(n.title)}</b>`, `${esc(n.body).slice(0,90)}${n.active ? '' : ' · скрыта'}`, n.active ? '●' : '○')).join('') || '<p class="mute">Новостей пока нет</p>'),
     products: () => btn('edit', '＋ Новый товар', 'data-id="0"') + data.items.map(p => line('edit', p.id,
-      `${p.pinned ? '📌 ' : ''}<b>${esc(p.title)}</b>`, `${esc(p.category)} · ${p.kind === 'code' ? 'склад ' + p.stock : KINDS[p.kind]}${p.active ? '' : ' · скрыт'}`, rub(p.price))).join(''),
-    orders: () => search('№ заказа или ID клиента') + data.items.map(o => line('order', o.id, `№${o.id} ${esc(o.title)}`,
+      `${p.pinned ? '📌 ' : ''}<b>${esc(lang()==='en' && p.title_en ? p.title_en : p.title)}</b>`, `${esc(lang()==='en' && cats.find(c=>c.id===p.category_id)?.name_en ? cats.find(c=>c.id===p.category_id).name_en : p.category)} · ${p.kind === 'code' ? 'склад ' + p.stock : KINDS[p.kind]}${p.active ? '' : ' · скрыт'}`, rub(p.price))).join(''),
+    orders: () => search('№ заказа или ID клиента') + data.items.map(o => line('order', o.id, `№${o.id} ${esc(lang()==='en' && o.title_en ? o.title_en : o.title)}`,
       `${esc(o.name)} · ${date(o.created)}${o.refunded ? ' · возврат' : o.status === 'pending' ? ' · 🕐 ждёт выполнения' : ''}`, rub(o.price))).join(''),
     users: () => search('Имя или ID') + data.items.map(u => line('user', u.id, esc(u.name || 'Без имени'),
-      `${u.id}${u.banned ? ' · 🚫 заблокирован' : ''}`, rub(u.balance))).join(''),
+      `${u.id}${u.username ? ' · @' + esc(u.username) : ''}${u.banned ? ' · 🚫 заблокирован' : ''}`, rub(u.balance))).join(''),
     payments: () => data.items.map(p => line('payment', p.id, `№${p.id} · ${esc(p.method)}`, `${p.user_id} · ${date(p.created)} · ${{ new: 'ожидает', paid: 'оплачен', failed: 'ошибка', refunded: 'возвращён' }[p.status]}`, p.method === 'stars' ? p.total + ' ⭐' : rub(p.total))).join('') || '<p class="mute">Платежей пока нет</p>',
     threads: () => data.items.map(t => line('thread', t.user_id, `${t.from_admin ? '' : '🔴 '}${esc(t.name || t.user_id)}`, esc(t.text.slice(0, 60)))).join('') || '<p class="mute">Обращений пока нет</p>',
     promos: () => btn('newPromo', '＋ Новый промокод') + (data.items.map(p => line('promo', esc(p.code), `<b>${esc(p.code)}</b>`,
@@ -53,7 +53,7 @@ window.Admin = (() => {
     categories: () => btn('editCat', '＋ Новый раздел', 'data-id="0" data-parent="0"') + '<div class="mt"></div>' + (data.items.filter(c => !c.parent_id).map(c =>
       treeRow(c) + data.items.filter(s => s.parent_id === c.id).map(treeRow).join('')).join('') || '<p class="mute">Разделов пока нет</p>'),
     broadcast: () => `${area('text', 'Сообщение всем клиентам')}${btn('broadcast', 'Отправить всем')}`,
-    settings: () => `<h2>Бот</h2>${field('shop_name', 'Название магазина', data.shop_name)}${area('welcome', 'Приветствие под баннером', data.welcome)}
+    settings: () => `<h2>Бот</h2>${field('shop_name', 'Название магазина', data.shop_name)}${area('welcome', 'Приветствие под баннером (RU)', data.welcome)}${area('welcome_en', 'Bot welcome text (EN)', data.welcome_en || '')}
       ${field('btn_app', 'Кнопка приложения', data.btn_app)}<div class="two"><div>${field('btn_about', 'Кнопка «О нас»', data.btn_about)}</div><div>${field('btn_support', 'Кнопка поддержки', data.btn_support)}</div></div>
       ${field('channel_url', 'Ссылка на канал (кнопка в меню)', data.channel_url, 'placeholder="https://t.me/..."')}
       <label for="banner">Баннер ${data.banner_id ? '(свой)' : '(стандартный)'}</label><input class="field" id="banner" type="file" accept="image/*">
@@ -62,9 +62,10 @@ window.Admin = (() => {
       <h2>Уведомления</h2>${check('notify_sales', 'О каждой продаже', data.notify_sales)}${check('notify_payments', 'О пополнениях', data.notify_payments)}
       ${field('low_stock', 'Предупреждать, когда на складе осталось', data.low_stock, 'inputmode="numeric"')}
       <h2>Резервная копия</h2><p class="mute">Приходит в Telegram каждые 12 часов. Чтобы восстановить, отправьте файл боту с подписью /restore.</p>${btn('backup', 'Отправить копию сейчас', '', 'ghost mt')}
-      <h2>Тексты и деньги</h2>${field('stars_rate', 'Сколько ₽ стоит 1 Star', data.stars_rate, 'inputmode="decimal"')}${area('announce', 'Объявление на главной (пусто = скрыто)', data.announce)}${area('about', 'Текст «О нас»', data.about)}
+      <h2>Тексты и деньги</h2>${field('stars_rate', 'Сколько ₽ стоит 1 Star', data.stars_rate, 'inputmode="decimal"')}${area('announce', 'Объявление на главной (RU, пусто = скрыто)', data.announce)}${area('announce_en', 'Home announcement (EN)', data.announce_en || '')}${area('about', 'Текст «О нас» (RU)', data.about)}${area('about_en', 'About text (EN)', data.about_en || '')}
       ${field('support_username', 'Юзернейм оператора без @', data.support_username)}
-      <div class="two"><div>${field('ref_percent', 'Реферальные, %', data.ref_percent, 'inputmode="decimal"')}</div><div>${field('usd_rate', 'Курс $, ₽', data.usd_rate, 'inputmode="decimal"')}</div></div>
+      <h2>Социальные сети в профиле</h2>${field('social_tiktok', 'Ссылка TikTok', data.social_tiktok || '', 'placeholder=\"https://www.tiktok.com/@...\"')}${field('social_instagram', 'Ссылка Instagram', data.social_instagram || '', 'placeholder=\"https://instagram.com/...\"')}${field('social_telegram', 'Ссылка Telegram', data.social_telegram || '', 'placeholder=\"https://t.me/...\"')}${field('social_whatsapp', 'Ссылка WhatsApp', data.social_whatsapp || '', 'placeholder=\"https://wa.me/...\"')}
+      <div>${field('usd_rate', 'Курс $, ₽', data.usd_rate, 'inputmode=\"decimal\"')}</div>
       ${check('maintenance', 'Технические работы (покупки закрыты)', data.maintenance)}
       <h2>Способы оплаты</h2>${data.methods.map(m => `<div class="card">${check('on_' + m.id, `<b>${esc(m.name)}</b> <span class="badge">${m.ready ? 'работает' : !m.enabled ? 'выключен' : 'нет ключей API'}</span>`, m.enabled)}
         <div class="two"><div>${field('fee_' + m.id, 'Комиссия, %', m.fee, 'inputmode="decimal"')}</div><div>${field('min_' + m.id, 'Минимум, ₽', m.min, 'inputmode="numeric"')}</div></div></div>`).join('')}
@@ -86,15 +87,15 @@ window.Admin = (() => {
 
   function productForm(p) {
     const icons = ['game', 'ai', 'spark', 'coin', 'gift', 'code', 'box', 'star', 'card', 'shield', 'play', 'tool'];
-    openSheet(p.id ? 'Товар №' + p.id : 'Новый товар', `${field('title', 'Название', p.title)}${field('subtitle', 'Подзаголовок', p.subtitle)}
+    openSheet(p.id ? 'Товар №' + p.id : 'Новый товар', `${field('title', 'Название (RU)', p.title)}${field('title_en', 'Product name (EN)', p.title_en || '')}${field('subtitle', 'Подзаголовок (RU)', p.subtitle)}${field('subtitle_en', 'Subtitle (EN)', p.subtitle_en || '')}
       ${cats.length ? select('category_id', 'Раздел', catOptions(), p.category_id) : '<p class="notice">Сначала создайте раздел на вкладке «Разделы».</p><input type="hidden" id="category_id" value="0">'}
       ${picture(p.image_id, p.color)}
       <div class="two"><div>${field('price', 'Цена, ₽', p.price, 'inputmode="numeric"')}</div><div>${field('old_price', 'Старая цена (скидка)', p.old_price || '', 'inputmode="numeric"')}</div></div>
       <label for="kind">Тип товара</label><select class="field" id="kind">${Object.entries(KINDS).map(([k, t]) => `<option value="${k}" ${k === p.kind ? 'selected' : ''}>${t}</option>`).join('')}</select>
       ${p.kind === 'file' ? `<p class="notice">${p.content ? '✅ Файл прикреплён. Чтобы заменить,' : 'Файла пока нет. Просто'} отправьте файл боту и выберите этот товар.</p><input type="hidden" id="content" value="${esc(p.content)}">`
         : area('content', 'Ссылка или текст (для типа «Ссылка или текст»)', p.content)}
-      ${field('ask', 'Что спросить у клиента (для ручных)', p.ask, 'placeholder="Например: ID игрока"')}
-      ${area('description', 'Описание', p.description)}${field('warranty', 'Гарантия', p.warranty)}
+      ${field('ask', 'Что спросить у клиента (RU, для ручных)', p.ask, 'placeholder="Например: ID игрока"')}${field('ask_en', 'Customer prompt (EN)', p.ask_en || '')}
+      ${area('description', 'Описание (RU)', p.description)}${area('description_en', 'Description (EN)', p.description_en || '')}${field('warranty', 'Гарантия (RU)', p.warranty)}${field('warranty_en', 'Warranty (EN)', p.warranty_en || '')}
       <div class="two"><div><label for="icon">Значок</label><select class="field" id="icon">${icons.map(i => `<option value="${i}" ${i === p.icon ? 'selected' : ''}>${ICON_NAMES[i]}</option>`).join('')}</select></div>
       <div>${field('color', 'Цвет', p.color, 'type="color"')}</div></div>
       ${check('active', 'Показывать в магазине', p.active)}${check('pinned', 'Закрепить наверху («Хит»)', p.pinned)}
@@ -139,14 +140,14 @@ window.Admin = (() => {
 
   const actions = {
     newNews() {
-      openSheet('Новая новость', `${field('news_title', 'Заголовок (RU)', '')}${area('news_body', 'Текст новости (RU)')}${field('news_title_en', 'Title (EN)', '')}${area('news_body_en', 'News text (EN)')}${field('news_image', 'URL изображения (https://)', '')}${field('news_link', 'Ссылка подробнее (https://)', '')}${check('news_active', 'Показывать на главной', true)}${btn('saveNews', 'Опубликовать')}`);
+      openSheet('Новая новость', `${field('news_title', 'Заголовок (RU)', '')}${area('news_body', 'Текст новости (RU)')}${field('news_title_en', 'Title (EN)', '')}${area('news_body_en', 'News text (EN)')}${field('news_image', 'URL изображения (https://)', '')}${field('news_link', 'Ссылка кнопки (HTTPS)', '')}${field('news_cta', 'Текст кнопки (RU)', 'Подробнее')}${field('news_cta_en', 'Button text (EN)', 'Learn more')}${field('news_sort', 'Позиция в ленте (больше = выше)', '0', 'type=\"number\"')}${check('news_active', 'Показывать на главной', true)}${btn('saveNews', 'Опубликовать')}`);
     },
     editNews(d) {
       const n = data.items.find(x => x.id === +d.id);
-      openSheet('Редактировать новость', `${field('news_title', 'Заголовок (RU)', n.title)}${area('news_body', 'Текст новости (RU)', n.body)}${field('news_title_en', 'Title (EN)', n.title_en)}${area('news_body_en', 'News text (EN)', n.body_en)}${field('news_image', 'URL изображения (https://)', n.image_url)}${field('news_link', 'Ссылка подробнее (https://)', n.link_url)}${check('news_active', 'Показывать на главной', !!n.active)}${btn('saveNews', 'Сохранить', `data-id="${n.id}"`)}${btn('deleteNews', 'Удалить новость', `data-id="${n.id}"`, 'danger mt')}`);
+      openSheet('Редактировать новость', `${field('news_title', 'Заголовок (RU)', n.title)}${area('news_body', 'Текст новости (RU)', n.body)}${field('news_title_en', 'Title (EN)', n.title_en)}${area('news_body_en', 'News text (EN)', n.body_en)}${field('news_image', 'URL изображения (https://)', n.image_url)}${field('news_link', 'Ссылка кнопки (HTTPS)', n.link_url)}${field('news_cta', 'Текст кнопки (RU)', n.cta_text || 'Подробнее')}${field('news_cta_en', 'Button text (EN)', n.cta_text_en || 'Learn more')}${field('news_sort', 'Позиция в ленте (больше = выше)', n.sort || 0, 'type=\"number\"')}${check('news_active', 'Показывать на главной', !!n.active)}${btn('saveNews', 'Сохранить', `data-id="${n.id}"`)}${btn('deleteNews', 'Удалить новость', `data-id="${n.id}"`, 'danger mt')}`);
     },
     async saveNews(d) {
-      await call('save_news', { id: +d.id || null, title: val('news_title'), body: val('news_body'), title_en: val('news_title_en'), body_en: val('news_body_en'), image_url: val('news_image'), link_url: val('news_link'), active: on('news_active') });
+      await call('save_news', { id: +d.id || null, title: val('news_title'), body: val('news_body'), title_en: val('news_title_en'), body_en: val('news_body_en'), image_url: val('news_image'), link_url: val('news_link'), cta_text: val('news_cta'), cta_text_en: val('news_cta_en'), sort: +val('news_sort'), active: on('news_active') });
       await api('state'); await done('Новость сохранена');
     },
     async deleteNews(d) {
@@ -156,13 +157,13 @@ window.Admin = (() => {
     async backup() { await call('backup_now'); toast('Копия отправлена в чат с ботом'); },
     editCat(d) {
       const c = data.items.find(x => x.id === +d.id) || { id: 0, name: '', parent_id: +d.parent || 0, icon: 'box', color: '#5b8def', image_id: 0 };
-      openSheet(c.id ? 'Раздел «' + esc(c.name) + '»' : c.parent_id ? 'Новый подраздел' : 'Новый раздел', `${field('cat_name', 'Название', c.name)}
+      openSheet(c.id ? 'Раздел «' + esc(c.name) + '»' : c.parent_id ? 'Новый подраздел' : 'Новый раздел', `${field('cat_name', 'Название (RU)', c.name)}${field('cat_name_en', 'Category name (EN)', c.name_en || '')}
         ${select('parent_id', 'Где находится', [[0, 'Основной раздел'], ...data.items.filter(x => !x.parent_id && x.id !== c.id).map(x => [x.id, 'Внутри «' + x.name + '»'])], c.parent_id)}
         ${picture(c.image_id, c.color)}<div class="two"><div>${select('icon', 'Значок без обложки', Object.entries(ICON_NAMES), c.icon)}</div><div>${field('color', 'Цвет', c.color, 'type="color"')}</div></div>
         ${btn('saveCat', 'Сохранить', `data-id="${c.id}"`)}${c.id ? btn('deleteCat', 'Удалить раздел', `data-id="${c.id}"`, 'danger mt') : ''}`);
     },
     async saveCat(d) {
-      await call('save_category', { id: +d.id, name: val('cat_name'), parent_id: +val('parent_id'), icon: val('icon'), color: val('color'), image_id: +val('image_id') });
+      await call('save_category', { id: +d.id, name: val('cat_name'), name_en: val('cat_name_en'), parent_id: +val('parent_id'), icon: val('icon'), color: val('color'), image_id: +val('image_id') });
       await api('state'); await done('Сохранено');
     },
     async deleteCat(d) { if (confirm('Удалить раздел?')) { await call('delete_category', { id: +d.id }); await api('state'); await done('Удалено'); } },
@@ -188,7 +189,7 @@ window.Admin = (() => {
     },
     async save(d) {
       const body = { id: +d.id || null, icon: val('icon'), active: on('active'), pinned: on('pinned') };
-      for (const k of ['title', 'subtitle', 'category_id', 'image_id', 'price', 'old_price', 'description', 'warranty', 'color', 'kind', 'content', 'ask']) body[k] = val(k);
+      for (const k of ['title', 'title_en', 'subtitle', 'subtitle_en', 'category_id', 'image_id', 'price', 'old_price', 'description', 'description_en', 'warranty', 'warranty_en', 'ask_en', 'color', 'kind', 'content', 'ask']) body[k] = val(k);
       const { id } = await call('save_product', body);
       await done('Сохранено');
       if (!+d.id && body.kind === 'code') await stockSheet(id);
@@ -203,7 +204,7 @@ window.Admin = (() => {
     async delStock(d) { await call('delete_stock', { id: +d.id }); await open(); await stockSheet(+d.productId); },
     order(d) {
       const o = data.items.find(x => x.id === +d.id);
-      openSheet('Заказ №' + o.id, `<p>${esc(o.title)} · ${rub(o.price)}<br><span class="mute">${esc(o.name)} · ${o.user_id}</span></p>${o.info ? `<p class="notice">Данные клиента: ${esc(o.info)}</p>` : ''}
+      openSheet('Заказ №' + o.id, `<p>${esc(lang()==='en' && o.title_en ? o.title_en : o.title)} · ${rub(o.price)}<br><span class="mute">${esc(o.name)} · ${o.user_id}</span></p>${o.info ? `<p class="notice">Данные клиента: ${esc(o.info)}</p>` : ''}
         ${o.status === 'pending' && !o.refunded ? area('result', 'Сообщение клиенту о выполнении') + btn('complete', 'Выполнено', `data-id="${o.id}"`) : `<pre>${esc(o.kind === 'file' ? 'Файл' : o.content)}</pre>`}
         ${o.refunded ? '<p class="mute">Деньги возвращены</p>' : btn('refund', 'Вернуть деньги на баланс', `data-id="${o.id}"`, 'danger mt')}`);
     },
@@ -212,7 +213,7 @@ window.Admin = (() => {
     user(d) {
       current = data.items.find(x => x.id === +d.id);
       const u = current;
-      openSheet(esc(u.name || u.id), `<p class="mute">ID ${u.id}</p><h1>${rub(u.balance)}</h1>
+      openSheet(esc(u.name || u.id), `<p class="mute">ID ${u.id}${u.username ? ' · @' + esc(u.username) : ''}</p><h1>${rub(u.balance)}</h1>
         ${field('delta', 'Изменить баланс (минус — списать)', '', 'type="number"')}${field('reason', 'Причина')}${btn('balance', 'Применить')}
         ${btn('thread', 'Написать клиенту', `data-id="${u.id}"`, 'ghost mt')}
         ${btn('ban', u.banned ? 'Разблокировать' : 'Заблокировать', '', u.banned ? 'ghost mt' : 'danger mt')}`);
@@ -238,7 +239,8 @@ window.Admin = (() => {
     },
     async saveSettings() {
       const body = { maintenance: on('maintenance'), notify_sales: on('notify_sales'), notify_payments: on('notify_payments'), methods: {} };
-      for (const k of ['announce', 'about', 'support_username', 'ref_percent', 'usd_rate', 'stars_rate', 'low_stock', 'shop_name', 'welcome', 'btn_app', 'btn_about', 'btn_support', 'channel_url', 'accent']) body[k] = val(k);
+      body.ref_percent = data.ref_percent || 0;
+      for (const k of ['announce', 'announce_en', 'about', 'support_username', 'usd_rate', 'stars_rate', 'low_stock', 'shop_name', 'welcome', 'welcome_en', 'about_en', 'btn_app', 'btn_about', 'btn_support', 'channel_url', 'accent', 'social_tiktok', 'social_instagram', 'social_telegram', 'social_whatsapp']) body[k] = val(k);
       for (const m of data.methods) body.methods[m.id] = { enabled: on('on_' + m.id), fee: val('fee_' + m.id), min: val('min_' + m.id) };
       await call('save_settings', body); await api('state'); await open(); toast('Сохранено');
     },
