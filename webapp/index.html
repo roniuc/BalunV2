@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Balun Market</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="sky"><i></i><i></i><i></i></div>
+<header>
+  <button class="logo" data-go="home"><img src="logo.svg" alt="" width="34" height="34"><b id="name">Balun Market</b></button>
+  <button class="pill coin" data-sheet="balance" aria-label="Баланс и меню"><span id="bal">…</span><span id="wallet"></span></button>
+</header>
+<main id="view"><div class="skel tall"></div><div class="skel"></div><div class="skel"></div></main>
+<nav><i id="ind"></i>
+  <button data-go="home"><span>Главная</span></button>
+  <button data-go="catalog"><span>Разделы</span></button>
+  <button data-go="orders"><span>Покупки</span></button>
+  <button data-go="profile"><span>Профиль</span><em id="count" hidden></em></button>
+</nav>
+<div id="shade"><section id="sheet" role="dialog"></section></div>
+<div id="party" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+</body>
+</html>
