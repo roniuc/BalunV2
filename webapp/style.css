@@ -163,3 +163,62 @@ nav button{border-radius:17px;font-size:11px;font-weight:700;letter-spacing:-.01
 :root[data-theme=dark]{--bg:#10131f;--sky:#171d30;--card:#1b2233;--line:#303a50;--text:#eef2fb;--mute:#a1acc0;--ink:#eef2fb;--sun:#ffca66;--shadow:0 10px 28px rgba(0,0,0,.2)}
 :root[data-theme=dark] nav{background:#090d18;color:#aab5ca;box-shadow:0 12px 32px #0007}:root[data-theme=dark] #sheet{background:var(--bg)}:root[data-theme=dark] .field{color:var(--text)}:root[data-theme=dark] .sky{background:linear-gradient(var(--sky),var(--bg))}
 #party{display:grid;place-items:center}#party .burst-core{position:absolute;width:18px;height:18px;border-radius:50%;background:#ffcf4d;opacity:0;transform:scale(.1)}#party .confetti{position:absolute;left:50%;top:50%;width:9px;height:15px;border-radius:3px;background:var(--c);opacity:0;transform:translate(-50%,-50%)}#party.burst .burst-core{animation:core-pop .35s ease-out}#party.burst .confetti{animation:confetti-pop .95s cubic-bezier(.15,.7,.25,1) var(--delay) forwards}@keyframes core-pop{20%{opacity:1;transform:scale(1.8)}100%{opacity:0;transform:scale(4)}}@keyframes confetti-pop{0%{opacity:1;transform:translate(-50%,-50%) scale(.3) rotate(0)}75%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--rot)) scale(1)}}
+
+
+/* Balun Market — home news carousel, wallet-first account and review UX */
+.home-intro{padding:10px 2px 2px}
+.eyebrow{display:block;color:var(--accent);font-size:10px;font-weight:900;letter-spacing:.16em;margin:2px 0 7px}
+.home-intro h1{font-size:clamp(27px,7vw,36px);line-height:1.04;letter-spacing:-.055em;margin:4px 0 15px}
+.news-section{margin:18px -16px 22px;padding:0 16px}
+.section-head{display:flex;align-items:end;justify-content:space-between;margin:0 0 11px}
+.section-head h2{margin:0;font-size:21px;letter-spacing:-.04em}
+.news-hint{font-size:11px;color:var(--mute);padding-bottom:3px}
+.news-rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding:2px 2px 12px;scrollbar-width:none}
+.news-rail::-webkit-scrollbar{display:none}
+.news-card{position:relative;display:flex;flex:0 0 min(82vw,330px);min-height:164px;overflow:hidden;text-align:left;border-radius:22px;padding:0;background:linear-gradient(135deg,#5147d9,#8b75ed 62%,#d38bb5);color:white;box-shadow:0 12px 26px #4739a32b;scroll-snap-align:start;isolation:isolate}
+.news-card:before{content:"";position:absolute;inset:0;background-image:var(--news-image);background-size:cover;background-position:center;z-index:-2}
+.news-card:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#17132fe8 0%,#221b50ad 58%,#221b5018 100%);z-index:-1}
+.news-copy{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:7px;padding:18px;width:100%;min-height:164px}
+.news-copy b{font-size:20px;line-height:1.12;letter-spacing:-.04em;max-width:95%}
+.news-copy small{font-size:12px;line-height:1.35;opacity:.86;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:95%}
+.news-copy em{font-size:11px;font-style:normal;font-weight:800;margin-top:3px}
+.news-detail-image{width:100%;max-height:240px;object-fit:cover;border-radius:18px;margin:0 0 14px}
+.wallet-hero{position:relative;overflow:hidden;padding:18px;border-radius:26px;color:white;background:linear-gradient(125deg,#4337b8 0%,#6759df 55%,#a27be9 100%);box-shadow:0 16px 34px #5748c52e;margin:12px 0 16px;isolation:isolate}
+.wallet-hero:before,.wallet-hero:after{content:"";position:absolute;border-radius:50%;background:#ffffff12;z-index:-1}
+.wallet-hero:before{width:190px;height:190px;right:-65px;top:-95px}
+.wallet-hero:after{width:130px;height:130px;right:30px;bottom:-100px}
+.wallet-top{display:flex;align-items:center;gap:11px}
+.wallet-top .grow{flex:1;min-width:0}
+.wallet-top b{display:block;font-size:15px}
+.wallet-top small{display:block;opacity:.72;font-size:11px;margin-top:2px}
+.wallet-chip{font-size:9px;font-weight:900;letter-spacing:.12em;padding:7px 9px;border-radius:99px;background:#ffffff20}
+.wallet-label{font-size:12px;opacity:.78;margin-top:22px}
+.wallet-amount{font-size:clamp(34px,10vw,46px);font-weight:900;letter-spacing:-.065em;line-height:1.1;margin:4px 0 17px;font-variant-numeric:tabular-nums}
+.wallet-add{position:relative;z-index:1;display:inline-flex;align-items:center;gap:7px;padding:11px 15px;border-radius:13px;background:#fff;color:#5144c5;font-weight:850;font-size:13px;box-shadow:0 5px 16px #21165b26}
+.profile-grid{margin-bottom:20px}
+.profile-tile{transition:transform .18s ease,background .18s ease}
+.profile-tile:active{transform:scale(.97)}
+.review-box{margin-top:22px;padding:15px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.review-box h2{font-size:18px;margin:0 0 10px}
+.review-box .field{width:100%;min-height:84px;resize:vertical;margin:12px 0}
+.review-box .btn{width:100%}
+.review-done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:5px;margin-top:20px;padding:20px;border-radius:18px;background:color-mix(in srgb,#28a879 10%,var(--card));border:1px solid color-mix(in srgb,#28a879 25%,var(--line))}
+.review-done>span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#28a879;color:white;font-weight:900}
+.review-done small{color:var(--mute)}
+.order-composition{padding:14px;border-radius:18px;margin:10px 0}
+.order-composition>.set{margin-top:10px;gap:12px}
+.order-composition .order-total{border-top:1px solid var(--line);padding-top:12px}
+.qty-pill{display:inline-block;padding:2px 7px;border-radius:8px;background:var(--bg);color:var(--mute);font-weight:800}
+.news-card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(min-width:600px){.news-card{flex-basis:320px}.wallet-hero{padding:22px}.news-section{margin-top:24px}}
+:root[data-theme=dark] .news-card{box-shadow:0 12px 28px #0005}
+:root[data-theme=dark] .wallet-hero{box-shadow:0 16px 34px #0005}
+
+/* Mobile ergonomics */
+#sheet{max-height:min(90dvh,900px);padding-bottom:max(30px,env(safe-area-inset-bottom));scroll-padding-bottom:30px}
+#sheet .head{position:sticky;top:-18px;z-index:2;background:var(--bg);padding:4px 0 12px}
+#sheet .field{font-size:16px;line-height:1.35}
+#sheet button:disabled{opacity:.55;pointer-events:none}
+#view{min-height:55vh}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:380px){.wallet-chip{display:none}.wallet-hero{padding:15px}.wallet-amount{font-size:34px}.news-card{flex-basis:86vw}}

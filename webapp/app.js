@@ -43,7 +43,15 @@ const EN = [
  ['Отправить','Send'],['Баланс','Balance'],['Скопировано','Copied'],['Скопировать','Copy'],['Ожидает','Pending'],['Выдан','Delivered'],
  ['В работе','Processing'],['Возврат','Refunded'],['Мои данные','My details'],['Язык','Language'],['Русский','Russian'],['Английский','English'],
  ['Аккаунт','Account'],['О магазине','About the store'],['Реферальная программа','Referral program'],['Валюта, тема, звук','Currency, theme and sound'],['Промокод','Promo code'],['Убрать','Remove'],['Пополнить на','Top up'],['Скидка','Discount'],['Скопировать ссылку','Copy link'],['Написать оператору','Contact an operator'],['Ваш баланс','Your balance'],['Вы смотрели','Recently viewed'],['Отзывы','Reviews'],['Оцените покупку','Rate your purchase'],['Задать вопрос','Ask a question'],['Ваши данные:','Your details:'],['Деньги возвращены на баланс.','The funds were returned to your balance.'],['Заказ в работе. Напишем в чат, когда будет готово.','Your order is being processed. We will message you when it is ready.'],['Сообщить о поступлении','Notify me when available'],['⚡ Выдача сразу','⚡ Instant delivery'],['В корзину','Add to cart'],['Купить за','Buy for'],['Пополнить','Top up'],['Нет соединения, попробуйте ещё раз','Connection error. Please try again.'],['Сервер перезапускается','Server is restarting'],['Наличие','Availability'],['Скидочные промокоды вводятся в корзине.','Discount codes are entered in the cart.'],
- ['Админ-панель','Admin panel'],['Сводка','Overview'],['Товары','Products'],['Заказы','Orders'],['Клиенты','Customers'],['Платежи','Payments'],['Промокоды','Promo codes'],['Чаты','Chats'],['Журнал','Activity log'],['Рассылка','Broadcast'],['Выручка','Revenue'],['Продажи за 7 дней','Sales over 7 days'],['Новый товар','New product'],['Новый раздел','New category'],['Найти','Search'],['Сохранить','Save'],['Склад','Stock'],['Категории','Categories'],['Пользователи','Users'],['Ожидает','Pending'],['оплачен','Paid'],['ошибка','Failed'],['возвращён','Refunded'],['Обложка','Cover image'],['Убрать обложку','Remove cover'],['Сообщение всем клиентам','Message all customers'],['Отправить всем','Send to everyone'],['Способы оплаты','Payment methods'],['работает','Active'],['выключен','Disabled'],['нет ключей API','Missing API keys'],['Основной цвет','Accent color'],['Резервная копия','Backup'],['Тексты и деньги','Text and currency'],['Технические работы','Maintenance'],['О каждой продаже','On each sale'],['О пополнениях','On top-ups']
+ ['Админ-панель','Admin panel'],['Сводка','Overview'],['Товары','Products'],['Заказы','Orders'],['Клиенты','Customers'],['Платежи','Payments'],['Промокоды','Promo codes'],['Чаты','Chats'],['Журнал','Activity log'],['Рассылка','Broadcast'],['Выручка','Revenue'],['Продажи за 7 дней','Sales over 7 days'],['Новый товар','New product'],['Новый раздел','New category'],['Найти','Search'],['Сохранить','Save'],['Склад','Stock'],['Категории','Categories'],['Пользователи','Users'],['Ожидает','Pending'],['оплачен','Paid'],['ошибка','Failed'],['возвращён','Refunded'],['Обложка','Cover image'],['Убрать обложку','Remove cover'],['Сообщение всем клиентам','Message all customers'],['Отправить всем','Send to everyone'],['Способы оплаты','Payment methods'],['работает','Active'],['выключен','Disabled'],['нет ключей API','Missing API keys'],['Основной цвет','Accent color'],['Резервная копия','Backup'],['Тексты и деньги','Text and currency'],['Технические работы','Maintenance'],['О каждой продаже','On each sale'],['О пополнениях','On top-ups'],
+ ['Новости магазина','Store news'],['БУДЬ В КУРСЕ','STAY UPDATED'],['Листайте →','Swipe →'],['Создать новость','Create news'],
+ ['Новая новость','New announcement'],['Редактировать новость','Edit announcement'],['Заголовок (RU)','Title (RU)'],
+ ['Текст новости (RU)','News text (RU)'],['Показывать на главной','Show on Home'],['Опубликовать','Publish'],
+ ['Сохранено','Saved'],['Новость сохранена','Announcement saved'],['Удалить новость','Delete announcement'],
+ ['Новость удалена','Announcement deleted'],['Состав покупки','Purchase details'],['Покупка нескольких товаров','Multi-item purchase'],
+ ['Вы уже оставили отзыв','You already reviewed this purchase'],['Спасибо, что поделились впечатлением.','Thanks for sharing your feedback.'],
+ ['Расскажите о покупке (необязательно)','Tell us about your purchase (optional)'],['Отправляем…','Submitting…'],
+ ['Открыть подробнее','Read more'],['Доступный баланс','Available balance'],['МОЙ КОШЕЛЁК','MY WALLET']
 ];
 function localize(html) { if (lang() !== 'en') return html; for (const [a,b] of EN) html = html.split(a).join(b); return html; }
 let S, page = 'home', cat = 'Все', query = '', sort = 'pop', busy = false, shown, balance, rating = 5;
@@ -117,10 +125,11 @@ const views = {
     const top = children(0).filter(c => S.products.some(p => inCat(p, c.id)));
     const hot = S.products.filter(p => p.stock).slice(0, 6);
     const seen = store.get('seen', []).map(prod).filter(Boolean);
-    return `<div><h1>Что сегодня<br>поднимет настроение?</h1>${search()}</div>
+    return `<section class="home-intro"><div class="eyebrow">BALUN MARKET · ${lang()==='en'?'DISCOVER':'ОТКРЫВАЙ'} </div><h1>${lang()==='en'?'Find something':'Что сегодня'}<br>${lang()==='en'?'you will love':'поднимет настроение?'}</h1>${search()}</section>
       <div id="found">${query ? list() : ''}</div>
       <div id="homebody" ${query ? 'hidden' : ''}>
       ${S.maintenance ? '<div class="notice">🛠 Идут технические работы, покупки скоро откроются.</div>' : ''}
+      ${S.news?.length ? `<section class="news-section"><div class="section-head"><div><span class="eyebrow">${lang()==='en'?'LATEST UPDATES':'БУДЬ В КУРСЕ'}</span><h2>${lang()==='en'?'News & updates':'Новости магазина'}</h2></div><span class="news-hint">${lang()==='en'?'Swipe →':'Листайте →'}</span></div><div class="news-rail">${S.news.map(n => `<button class="news-card" data-news="${n.id}" ${n.image_url ? `style="--news-image:url('${esc(n.image_url)}')"` : ''}><span class="news-shade"></span><span class="news-copy"><b>${esc(lang()==='en' && n.title_en ? n.title_en : n.title)}</b><small>${esc(lang()==='en' && n.body_en ? n.body_en : n.body)}</small><em>${lang()==='en'?'Read more':'Подробнее'} ↗</em></span></button>`).join('')}</div></section>` : ''}
       ${S.announce ? `<div class="notice">${esc(S.announce)}</div>` : ''}
       <div class="balloons">${top.map(balloon).join('')}</div>
       <h2>Взлетают вверх</h2><div class="hot">${hot.map(p => `<button class="poster" data-product="${p.id}">${cover(p)}<span class="line"><span><b>${esc(p.title)}</b><small>${esc(p.subtitle)}</small></span><span class="cost">${money(p.price)}</span></span></button>`).join('')}</div>
@@ -132,7 +141,7 @@ const views = {
   },
   profile() {
     return `<h1>${lang()==='en'?'My account':'Личный кабинет'}</h1>
-      <div class="profile-hero"><span class="avatar">${icon('user')}</span><div class="grow"><b>${esc(S.user_name || S.shop_user || (lang()==='en'?'Customer':'Покупатель'))}</b><small>ID: ${S.uid}</small></div><b>${money(S.balance)}</b></div>
+      <section class="wallet-hero"><div class="wallet-top"><span class="avatar">${icon('user')}</span><div class="grow"><b>${esc(S.user_name || S.shop_user || (lang()==='en'?'Customer':'Покупатель'))}</b><small>ID: ${S.uid}</small></div><span class="wallet-chip">${lang()==='en'?'WALLET':'МОЙ КОШЕЛЁК'}</span></div><div class="wallet-label">${lang()==='en'?'Available balance':'Доступный баланс'}</div><div class="wallet-amount">${money(S.balance)}</div><button class="wallet-add" data-sheet="topup">＋ ${lang()==='en'?'Add funds':'Пополнить баланс'}</button><div class="wallet-glow"></div></section>
       <div class="profile-grid">
         <button class="profile-tile" data-go="orders">${icon('orders')}<b>${lang()==='en'?'Orders':'Мои покупки'}</b><small>${S.orders.length}</small></button>
         <button class="profile-tile" data-go="cart">${icon('cart')}<b>${lang()==='en'?'Cart':'Корзина'}</b><small>${cart.length}</small></button>
@@ -177,8 +186,8 @@ const views = {
       g.items.push(o); g.price += o.price; g.refunded = g.refunded && !!o.refunded;
     }
     return `<h1>Мои покупки</h1>` + (groups.map(g => `<p class="mute mt">${date(g.created)} · ${g.items.length} поз.</p>
-      <button class="item order-group" data-order="${g.items[0].id}">${sq(prod(g.items[0].product_id) || {color:'#6257e8',icon:'box'})}<span class="grow"><b>${esc(g.items[0].title)}${g.items.length>1 ? ` + ${g.items.length-1} товара` : ''}</b>
-      <small>${g.refunded ? '↩️ Возврат' : g.status === 'pending' ? '🕐 В работе' : '✓ Выдан'} · ${g.items.length} шт.</small></span><b>${money(g.price)}</b></button>`).join('')
+      <button class="item order-group" data-order="${g.items[0].id}">${sq(prod(g.items[0].product_id) || {color:'#6257e8',icon:'box'})}<span class="grow"><b>${g.items.length>1 ? (lang()==='en'?'Combined purchase':'Покупка нескольких товаров') : esc(g.items[0].title)}</b>
+      <small>${g.refunded ? '↩️ Возврат' : g.status === 'pending' ? '🕐 В работе' : '✓ Выдан'} · ${g.items.length} ${lang()==='en'?'items':'тов.'}</small></span><b>${money(g.price)}</b></button>`).join('')
       || empty('Покупок пока нет', 'Купленное всегда будет здесь', '<button class="btn" data-go="home">За покупками</button>'));
   },
 };
@@ -192,6 +201,11 @@ const total = m => {
   return m.id === 'stars' ? Math.ceil(t / S.stars_rate - 1e-9) + ' Stars' : t + ' ₽';
 };
 const sheets = {
+  news: id => {
+    const n = S.news.find(x => x.id === id);
+    if (!n) return [lang()==='en'?'News':'Новость', '<p class="mute">Новость недоступна.</p>'];
+    return [esc(lang()==='en' && n.title_en ? n.title_en : n.title), `${n.image_url ? `<img class="news-detail-image" src="${esc(n.image_url)}" alt="">` : ''}<p class="pre">${esc(lang()==='en' && n.body_en ? n.body_en : n.body)}</p>${n.link_url ? `<button class="btn mt" data-news-link="${esc(n.link_url)}">${lang()==='en'?'Open details':'Открыть подробнее'} ↗</button>` : ''}`];
+  },
   product: id => {
     const p = prod(id), n = p.kind === 'code' ? Math.min(qty, p.stock || 1, 20) : 1, sum = cost(p) * n, lack = sum - S.balance;
     const manual = p.kind === 'manual';
@@ -218,15 +232,16 @@ const sheets = {
   order: id => {
     const o = S.orders.find(x => x.id === id);
     const siblings = S.orders.filter(x => (o.batch_id && x.batch_id === o.batch_id) || (!o.batch_id && x.created === o.created));
-    const head = `${siblings.length > 1 ? `<div class="card"><b>Состав покупки · ${siblings.length} шт.</b>${siblings.map(x=>`<div class="set"><span>${esc(x.title)}</span><b>${money(x.price)}</b></div>`).join('')}</div>` : ''}<p><b>${esc(o.title)}</b> · ${money(o.price)}</p>${o.info ? `<p class="mute">Ваши данные: ${esc(o.info)}</p>` : ''}`;
+    const quantities = Object.values(siblings.reduce((acc,x) => { const k=String(x.product_id); if(!acc[k]) acc[k]={title:x.title,qty:0,total:0}; acc[k].qty++; acc[k].total+=x.price; return acc; },{}));
+    const head = `${siblings.length > 1 ? `<div class="card order-composition"><b>${lang()==='en'?'Purchase details':'Состав покупки'}</b>${quantities.map(x=>`<div class="set"><span>${esc(x.title)} <small class="qty-pill">× ${x.qty}</small></span><b>${money(x.total)}</b></div>`).join('')}<div class="set order-total"><b>${lang()==='en'?'Total':'Итого'}</b><b>${money(siblings.reduce((n,x)=>n+x.price,0))}</b></div></div>` : ''}<p><b>${esc(o.title)}</b> · ${money(o.price)}</p>${o.info ? `<p class="mute">Ваши данные: ${esc(o.info)}</p>` : ''}`;
     if (o.refunded) return [`Заказ №${id}`, head + '<p class="notice">Деньги возвращены на баланс.</p>'];
     if (o.status === 'pending') return [`Заказ №${id}`, head + '<p class="notice">🕐 Заказ в работе. Напишем в чат, когда будет готово.</p>' + row('data-sheet="support"', 'chat', 'Задать вопрос')];
     return [`Заказ №${id}`, `${head}${o.kind === 'file' ? '<p class="notice">📎 Файл отправлен в чат с ботом.</p>'
       : `<pre>${esc(o.content)}</pre><button class="btn mt" data-copy="${id}">${icon('copy')} Скопировать</button>`}
       <button class="btn ghost mt" data-resend="${id}">Прислать в чат ещё раз</button>
       ${prod(o.product_id)?.stock ? `<button class="btn ghost mt" data-product="${o.product_id}">Купить снова</button>` : ''}
-      <h2 class="center">Оцените покупку</h2><div class="rate">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= rating ? 'on' : ''}" data-star="${n}" aria-label="${n} из 5">★</button>`).join('')}</div>
-      <textarea class="field" id="review" placeholder="Отзыв (необязательно)"></textarea><button class="btn ghost" data-review="${id}">Отправить отзыв</button>`];
+      ${o.reviewed ? `<div class="review-done"><span>✓</span><b>${lang()==='en'?'Review submitted':'Вы уже оставили отзыв'}</b><small>${lang()==='en'?'Thank you for your feedback!':'Спасибо, что поделились впечатлением.'}</small></div>` : `<div class="review-box"><h2 class="center">${lang()==='en'?'Rate your purchase':'Оцените покупку'}</h2><div class="rate">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= rating ? 'on' : ''}" data-star="${n}" aria-label="${n} из 5">★</button>`).join('')}</div>
+      <textarea class="field" id="review" maxlength="500" placeholder="${lang()==='en'?'Write a review (optional)':'Расскажите о покупке (необязательно)'}"></textarea><button class="btn" data-review="${id}">${lang()==='en'?'Submit review':'Отправить отзыв'}</button></div>`}`];
   },
   promo: () => ['Промокод', `<input class="field" id="bonus" placeholder="Введите промокод" aria-label="Промокод"><button class="btn" data-act="redeem">Активировать</button><p class="mute mt">Скидочные промокоды вводятся в корзине.</p>`],
   balance: () => ['Меню', `<div class="balance">Ваш баланс<b>${money(S.balance)}</b><button data-sheet="topup">＋ Пополнить</button></div>
@@ -336,6 +351,8 @@ document.addEventListener('click', async e => {
     if (d.admin) await window.Admin.click(d, el);
     else if (d.go) go(d.go);
     else if (d.sheet) open_(d.sheet);
+    else if (d.news) open_('news', +d.news);
+    else if (d.newsLink) { if (d.newsLink.startsWith('https://')) tg?.openLink(d.newsLink); }
     else if (d.qty) { qty = Math.max(1, Math.min(qty + +d.qty, prod(+d.id).stock, 20)); open_('product', +d.id); }
     else if (d.resend) { await api('resend', { id: +d.resend }); toast('Отправили в чат'); }
     else if (d.act === 'stock') { onlyStock = !onlyStock; render(); }
@@ -376,7 +393,11 @@ document.addEventListener('click', async e => {
     else if (d.method) { top_.method = d.method; open_('topup'); }
     else if (d.copy) await copy(S.orders.find(o => o.id === +d.copy).content);
     else if (d.star) { rating = +d.star; el.parentNode.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i < rating)); }
-    else if (d.review) { await api('review', { order: +d.review, stars: rating, text: $('#review').value }); close_(); render(); toast('Спасибо за отзыв!'); }
+    else if (d.review) {
+      const reviewButton = el; reviewButton.disabled = true; reviewButton.textContent = lang()==='en'?'Sending…':'Отправляем…';
+      await api('review', { order: +d.review, stars: rating, text: $('#review')?.value || '' });
+      await api('state'); close_(); render(); toast(lang()==='en'?'Thanks for your review!':'Спасибо за отзыв!');
+    }
     else if (d.set) {
       if (d.set === 'currency') await api('currency', { currency: d.val });
       else store.set(d.set, d.set === 'look' || d.set === 'lang' ? d.val : d.val === '1');

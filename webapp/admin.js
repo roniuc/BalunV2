@@ -1,7 +1,7 @@
 /* Админ-панель. Загружается только по нажатию кнопки; права проверяет сервер. */
 window.Admin = (() => {
   let tab = 'dashboard', data = {}, q = '', current;
-  const TABS = [['dashboard', 'Сводка'], ['products', 'Товары'], ['categories', 'Разделы'], ['orders', 'Заказы'], ['users', 'Клиенты'],
+  const TABS = [['dashboard', 'Сводка'], ['news', 'Новости'], ['products', 'Товары'], ['categories', 'Разделы'], ['orders', 'Заказы'], ['users', 'Клиенты'],
     ['payments', 'Платежи'], ['promos', 'Промокоды'], ['threads', 'Чаты'], ['reviews', 'Отзывы'], ['log', 'Журнал'], ['broadcast', 'Рассылка'], ['settings', 'Настройки']];
   const KINDS = { code: 'Коды со склада', link: 'Ссылка или текст', file: 'Файл', manual: 'Выполняю вручную' };
   const call = (action, body) => request('admin/' + action, body);
@@ -36,6 +36,7 @@ window.Admin = (() => {
         ${data.unanswered ? btn('tab', `Ждут ответа: ${data.unanswered}`, 'data-id="threads"') : ''}
         ${data.low.length ? '<h2>Заканчиваются</h2>' + data.low.map(p => line('stockOpen', p.id, esc(p.title), esc(p.subtitle), `${p.stock} шт.`)).join('') : ''}`;
     },
+    news: () => btn('newNews', '＋ Создать новость') + (data.items.map(n => line('editNews', n.id, `<b>${esc(n.title)}</b>`, `${esc(n.body).slice(0,90)}${n.active ? '' : ' · скрыта'}`, n.active ? '●' : '○')).join('') || '<p class="mute">Новостей пока нет</p>'),
     products: () => btn('edit', '＋ Новый товар', 'data-id="0"') + data.items.map(p => line('edit', p.id,
       `${p.pinned ? '📌 ' : ''}<b>${esc(p.title)}</b>`, `${esc(p.category)} · ${p.kind === 'code' ? 'склад ' + p.stock : KINDS[p.kind]}${p.active ? '' : ' · скрыт'}`, rub(p.price))).join(''),
     orders: () => search('№ заказа или ID клиента') + data.items.map(o => line('order', o.id, `№${o.id} ${esc(o.title)}`,
@@ -137,6 +138,20 @@ window.Admin = (() => {
   });
 
   const actions = {
+    newNews() {
+      openSheet('Новая новость', `${field('news_title', 'Заголовок (RU)', '')}${area('news_body', 'Текст новости (RU)')}${field('news_title_en', 'Title (EN)', '')}${area('news_body_en', 'News text (EN)')}${field('news_image', 'URL изображения (https://)', '')}${field('news_link', 'Ссылка подробнее (https://)', '')}${check('news_active', 'Показывать на главной', true)}${btn('saveNews', 'Опубликовать')}`);
+    },
+    editNews(d) {
+      const n = data.items.find(x => x.id === +d.id);
+      openSheet('Редактировать новость', `${field('news_title', 'Заголовок (RU)', n.title)}${area('news_body', 'Текст новости (RU)', n.body)}${field('news_title_en', 'Title (EN)', n.title_en)}${area('news_body_en', 'News text (EN)', n.body_en)}${field('news_image', 'URL изображения (https://)', n.image_url)}${field('news_link', 'Ссылка подробнее (https://)', n.link_url)}${check('news_active', 'Показывать на главной', !!n.active)}${btn('saveNews', 'Сохранить', `data-id="${n.id}"`)}${btn('deleteNews', 'Удалить новость', `data-id="${n.id}"`, 'danger mt')}`);
+    },
+    async saveNews(d) {
+      await call('save_news', { id: +d.id || null, title: val('news_title'), body: val('news_body'), title_en: val('news_title_en'), body_en: val('news_body_en'), image_url: val('news_image'), link_url: val('news_link'), active: on('news_active') });
+      await api('state'); await done('Новость сохранена');
+    },
+    async deleteNews(d) {
+      if (confirm('Удалить новость?')) { await call('delete_news', { id: +d.id }); await api('state'); await done('Новость удалена'); }
+    },
     async resetBanner() { await call('banner', {}); await open(); toast('Стандартный баннер'); },
     async backup() { await call('backup_now'); toast('Копия отправлена в чат с ботом'); },
     editCat(d) {
