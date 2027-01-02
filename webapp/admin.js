@@ -15,7 +15,7 @@ window.Admin = (() => {
   const on = id => $('#' + id).checked;
   const search = hint => `<input class="field" id="aq" placeholder="${hint}" value="${esc(q)}">${btn('search', 'Найти', '', 'ghost')}`;
 
-  const ICON_NAMES = { box: 'Коробка', game: 'Геймпад', ai: 'Чип', spark: 'Искра', coin: 'Монета', gift: 'Подарок', code: 'Код', star: 'Звезда', card: 'Карта', shield: 'Щит', play: 'Плей', tool: 'Ключ' };
+  const ICON_NAMES = { box: 'Коробка', game: 'Геймпад', ai: 'Чип', spark: 'Искра', coin: 'Монета', gift: 'Подарок', code: 'Код', star: 'Звезда', card: 'Карта', shield: 'Щит', play: 'Плей', tool: 'Ключ', service: 'Сервис', chat: 'Чат', controller: 'Контроллер' };
   const select = (id, label, options, value) => `<label for="${id}">${label}</label><select class="field" id="${id}">${options.map(([v, t]) => `<option value="${v}" ${String(v) === String(value) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   const picture = (id, color) => `<label>Обложка</label><div class="cover upload" id="preview" style="--c:${color}">${id ? img(id) : icon('box')}</div>
     <input type="hidden" id="image_id" value="${id || 0}"><input class="field" type="file" id="picture" accept="image/*" aria-label="Загрузить обложку">${id ? btn('noPicture', 'Убрать обложку', '', 'ghost') : ''}<div class="mt"></div>`;
@@ -73,7 +73,7 @@ window.Admin = (() => {
   };
 
   function render() {
-    $('#view').innerHTML = localize(`<div class="set"><h1>Админ-панель</h1><button class="pill" data-go="profile">Выйти</button></div>
+    $('#view').innerHTML = (`<div class="set"><h1>Админ-панель</h1><button class="pill" data-go="profile">Выйти</button></div>
       <div class="chips">${TABS.map(([k, t]) => `<button class="chip ${k === tab ? 'on' : ''}" data-admin="tab" data-id="${k}">${t}</button>`).join('')}</div>
       <div class="mt">${views[tab]()}</div>`);
     $('.chips .on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -86,7 +86,7 @@ window.Admin = (() => {
   }
 
   function productForm(p) {
-    const icons = ['game', 'ai', 'spark', 'coin', 'gift', 'code', 'box', 'star', 'card', 'shield', 'play', 'tool'];
+    const icons = Object.keys(ICON_NAMES);
     openSheet(p.id ? 'Товар №' + p.id : 'Новый товар', `${field('title', 'Название (RU)', p.title)}${field('title_en', 'Product name (EN)', p.title_en || '')}${field('subtitle', 'Подзаголовок (RU)', p.subtitle)}${field('subtitle_en', 'Subtitle (EN)', p.subtitle_en || '')}
       ${cats.length ? select('category_id', 'Раздел', catOptions(), p.category_id) : '<p class="notice">Сначала создайте раздел на вкладке «Разделы».</p><input type="hidden" id="category_id" value="0">'}
       ${picture(p.image_id, p.color)}
@@ -128,9 +128,12 @@ window.Admin = (() => {
   }
   document.addEventListener('change', async e => {
     const { id, files } = e.target;
-    if ((id !== 'banner' && id !== 'picture') || !files[0]) return;
+    if (!['banner', 'picture', 'news_file'].includes(id) || !files[0]) return;
     try {
-      if (id === 'banner') { await call('banner', { image: await shrink(files[0], 1000) }); await open(); toast('Баннер обновлён'); }
+      if (id === 'news_file') {
+        const r = await call('upload_image', { image: await shrink(files[0], 900) });
+        $('#news_image').value = '/img/' + r.id; toast('Картинка загружена, нажмите «Сохранить»');
+      } else if (id === 'banner') { await call('banner', { image: await shrink(files[0], 1000) }); await open(); toast('Баннер обновлён'); }
       else {
         const r = await call('upload_image', { image: await shrink(files[0], 720) });
         $('#image_id').value = r.id; $('#preview').innerHTML = img(r.id); toast('Обложка загружена, нажмите «Сохранить»');
@@ -138,16 +141,24 @@ window.Admin = (() => {
     } catch (err) { toast(err.message || 'Не получилось открыть картинку'); }
   });
 
+  const newsTools = target => `<div class="chips">${[['**', 'Жирный'], ['__', 'Курсив'], ['link', 'Ссылка'], ['list', 'Список']].map(([m, t]) => `<button class="chip" data-admin="format" data-mark="${m}" data-target="${target}">${t}</button>`).join('')}</div>`;
+  const newsExtra = () => `<label for="news_file">Или загрузить картинку с телефона</label><input class="field" type="file" id="news_file" accept="image/*">`;
+
   const actions = {
+    format(d) {
+      const el = $('#' + d.target), a = el.selectionStart, b = el.selectionEnd, sel = el.value.slice(a, b) || 'text';
+      const put = d.mark === 'link' ? `[${sel}](https://)` : d.mark === 'list' ? sel.split('\n').map(x => '- ' + x).join('\n') : d.mark + sel + d.mark;
+      el.setRangeText(put, a, b, 'end'); el.focus();
+    },
     newNews() {
-      openSheet('Новая новость', `${field('news_title', 'Заголовок (RU)', '')}${area('news_body', 'Текст новости (RU)')}${field('news_title_en', 'Title (EN)', '')}${area('news_body_en', 'News text (EN)')}${field('news_image', 'URL изображения (https://)', '')}${field('news_link', 'Ссылка кнопки (HTTPS)', '')}${field('news_cta', 'Текст кнопки (RU)', 'Подробнее')}${field('news_cta_en', 'Button text (EN)', 'Learn more')}${field('news_sort', 'Позиция в ленте (больше = выше)', '0', 'type=\"number\"')}${check('news_active', 'Показывать на главной', true)}${btn('saveNews', 'Опубликовать')}`);
+      openSheet('Новая новость', `${field('news_title', 'Заголовок (RU)', '')}${area('news_body', 'Текст новости (RU)')}${newsTools('news_body')}${field('news_title_en', 'Title (EN)', '')}${area('news_body_en', 'News text (EN)')}${newsTools('news_body_en')}${field('news_image', 'URL изображения (https://)', '')}${newsExtra()}${field('news_link', 'Ссылка кнопки (HTTPS)', '')}${field('news_cta', 'Текст кнопки (RU)', 'Подробнее')}${field('news_cta_en', 'Button text (EN)', 'Learn more')}${field('news_sort', 'Позиция в ленте (больше = выше)', '0', 'type=\"number\"')}${check('news_active', 'Показывать на главной', true)}${check('news_notify', 'Отправить всем в бот', false)}${btn('saveNews', 'Опубликовать')}`);
     },
     editNews(d) {
       const n = data.items.find(x => x.id === +d.id);
-      openSheet('Редактировать новость', `${field('news_title', 'Заголовок (RU)', n.title)}${area('news_body', 'Текст новости (RU)', n.body)}${field('news_title_en', 'Title (EN)', n.title_en)}${area('news_body_en', 'News text (EN)', n.body_en)}${field('news_image', 'URL изображения (https://)', n.image_url)}${field('news_link', 'Ссылка кнопки (HTTPS)', n.link_url)}${field('news_cta', 'Текст кнопки (RU)', n.cta_text || 'Подробнее')}${field('news_cta_en', 'Button text (EN)', n.cta_text_en || 'Learn more')}${field('news_sort', 'Позиция в ленте (больше = выше)', n.sort || 0, 'type=\"number\"')}${check('news_active', 'Показывать на главной', !!n.active)}${btn('saveNews', 'Сохранить', `data-id="${n.id}"`)}${btn('deleteNews', 'Удалить новость', `data-id="${n.id}"`, 'danger mt')}`);
+      openSheet('Редактировать новость', `${field('news_title', 'Заголовок (RU)', n.title)}${area('news_body', 'Текст новости (RU)', n.body)}${newsTools('news_body')}${field('news_title_en', 'Title (EN)', n.title_en)}${area('news_body_en', 'News text (EN)', n.body_en)}${newsTools('news_body_en')}${field('news_image', 'URL изображения (https://)', n.image_url)}${newsExtra()}${field('news_link', 'Ссылка кнопки (HTTPS)', n.link_url)}${field('news_cta', 'Текст кнопки (RU)', n.cta_text || 'Подробнее')}${field('news_cta_en', 'Button text (EN)', n.cta_text_en || 'Learn more')}${field('news_sort', 'Позиция в ленте (больше = выше)', n.sort || 0, 'type=\"number\"')}${check('news_active', 'Показывать на главной', !!n.active)}${check('news_notify', 'Отправить всем в бот', false)}${btn('saveNews', 'Сохранить', `data-id="${n.id}"`)}${btn('deleteNews', 'Удалить новость', `data-id="${n.id}"`, 'danger mt')}`);
     },
     async saveNews(d) {
-      await call('save_news', { id: +d.id || null, title: val('news_title'), body: val('news_body'), title_en: val('news_title_en'), body_en: val('news_body_en'), image_url: val('news_image'), link_url: val('news_link'), cta_text: val('news_cta'), cta_text_en: val('news_cta_en'), sort: +val('news_sort'), active: on('news_active') });
+      await call('save_news', { id: +d.id || null, title: val('news_title'), body: val('news_body'), title_en: val('news_title_en'), body_en: val('news_body_en'), image_url: val('news_image'), link_url: val('news_link'), cta_text: val('news_cta'), cta_text_en: val('news_cta_en'), sort: +val('news_sort'), active: on('news_active'), notify: on('news_notify') });
       await api('state'); await done('Новость сохранена');
     },
     async deleteNews(d) {
@@ -239,7 +250,6 @@ window.Admin = (() => {
     },
     async saveSettings() {
       const body = { maintenance: on('maintenance'), notify_sales: on('notify_sales'), notify_payments: on('notify_payments'), methods: {} };
-      body.ref_percent = data.ref_percent || 0;
       for (const k of ['announce', 'announce_en', 'about', 'support_username', 'usd_rate', 'stars_rate', 'low_stock', 'shop_name', 'welcome', 'welcome_en', 'about_en', 'btn_app', 'btn_about', 'btn_support', 'channel_url', 'accent', 'social_tiktok', 'social_instagram', 'social_telegram', 'social_whatsapp']) body[k] = val(k);
       for (const m of data.methods) body.methods[m.id] = { enabled: on('on_' + m.id), fee: val('fee_' + m.id), min: val('min_' + m.id) };
       await call('save_settings', body); await api('state'); await open(); toast('Сохранено');

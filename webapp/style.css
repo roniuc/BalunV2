@@ -314,3 +314,10 @@ body.profile-page header .coin{display:none!important}
 :root[data-theme=dark] .support-compose{box-shadow:0 8px 26px #0004}
 @media(min-width:560px){.support-shell{max-width:680px;margin:0 auto}.support-compose{bottom:0}.category-tile{flex-basis:148px}}
 @media(prefers-reduced-motion:reduce){.category-tile,.support-send{transition:none!important}}
+
+/* v12 */
+nav button{color:var(--mute)}nav button.on{color:#fff}
+nav .dot{position:absolute;top:0;right:18%;min-width:18px;border-radius:99px;background:#e0364f;color:#fff;font:900 11px/18px system-ui;font-style:normal}
+.transaction-row .grow{flex:1;min-width:0}.transaction-row .grow b,.transaction-row .grow small{display:block}.transaction-row>b{white-space:nowrap}
+.bought-item{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}.bought-item pre{margin-bottom:8px}
+.inline-link{color:var(--accent);text-decoration:underline;display:inline;padding:0}

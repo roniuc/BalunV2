@@ -34,42 +34,6 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 const lang = () => store.get('lang', 'ru');
-const EN = [
- ['Главная','Home'],['Разделы','Categories'],['Покупки','Purchases'],['Корзина','Cart'],['Личный кабинет','My account'],
- ['Что сегодня','What will make'],['поднимет настроение?','your day better?'],['Что ищем?','Search products'],['Взлетают вверх','Trending now'],
- ['Избранное','Favorites'],['Товаров:','Products:'],['Мои покупки','My orders'],['Покупок пока нет','No purchases yet'],
- ['Купленное всегда будет здесь','Your purchases will appear here'],['За покупками','Browse products'],['Очистить','Clear'],['Корзина пуста','Your cart is empty'],
- ['Нажмите «+» на товаре, чтобы положить его сюда','Tap “+” on a product to add it here'],['Оплатить с баланса','Pay with balance'],
- ['Пополнить баланс','Top up balance'],['Скоро будет','Coming soon'],['Перейти к оплате','Continue to payment'],['Настройки','Settings'],
- ['Светлая','Light'],['Тёмная','Dark'],['Звук покупки','Purchase sound'],['Есть','On'],['Нет','Off'],['Отзывы покупателей','Customer reviews'],
- ['Поддержка','Support'],['Пригласить друга','Invite a friend'],['О нас','About'],['Отправить отзыв','Submit review'],
- ['Спасибо за отзыв!','Thank you for your review!'],['В наличии','In stock'],['Популярные','Popular'],['Дешёвые','Lowest price'],['Дорогие','Highest price'],
- ['Количество','Quantity'],['Купить снова','Buy again'],['Оцените покупку','Rate your purchase'],['Отзыв (необязательно)','Review (optional)'],
- ['Отправить','Send'],['Баланс','Balance'],['Скопировано','Copied'],['Скопировать','Copy'],['Ожидает','Pending'],['Выдан','Delivered'],
- ['В работе','Processing'],['Возврат','Refunded'],['Мои данные','My details'],['Язык','Language'],['Русский','Russian'],['Английский','English'],
- ['Аккаунт','Account'],['О магазине','About the store'],['Реферальная программа','Referral program'],['Валюта, тема, звук','Currency, theme and sound'],['Промокод','Promo code'],['Убрать','Remove'],['Пополнить на','Top up'],['Скидка','Discount'],['Скопировать ссылку','Copy link'],['Написать оператору','Contact an operator'],['Ваш баланс','Your balance'],['Вы смотрели','Recently viewed'],['Отзывы','Reviews'],['Оцените покупку','Rate your purchase'],['Задать вопрос','Ask a question'],['Ваши данные:','Your details:'],['Деньги возвращены на баланс.','The funds were returned to your balance.'],['Заказ в работе. Напишем в чат, когда будет готово.','Your order is being processed. We will message you when it is ready.'],['Сообщить о поступлении','Notify me when available'],['⚡ Выдача сразу','⚡ Instant delivery'],['В корзину','Add to cart'],['Купить за','Buy for'],['Пополнить','Top up'],['Нет соединения, попробуйте ещё раз','Connection error. Please try again.'],['Сервер перезапускается','Server is restarting'],['Наличие','Availability'],['Скидочные промокоды вводятся в корзине.','Discount codes are entered in the cart.'],
- ['Админ-панель','Admin panel'],['Сводка','Overview'],['Товары','Products'],['Заказы','Orders'],['Клиенты','Customers'],['Платежи','Payments'],['Промокоды','Promo codes'],['Чаты','Chats'],['Журнал','Activity log'],['Рассылка','Broadcast'],['Выручка','Revenue'],['Продажи за 7 дней','Sales over 7 days'],['Новый товар','New product'],['Новый раздел','New category'],['Найти','Search'],['Сохранить','Save'],['Склад','Stock'],['Категории','Categories'],['Пользователи','Users'],['Ожидает','Pending'],['оплачен','Paid'],['ошибка','Failed'],['возвращён','Refunded'],['Обложка','Cover image'],['Убрать обложку','Remove cover'],['Сообщение всем клиентам','Message all customers'],['Отправить всем','Send to everyone'],['Способы оплаты','Payment methods'],['работает','Active'],['выключен','Disabled'],['нет ключей API','Missing API keys'],['Основной цвет','Accent color'],['Резервная копия','Backup'],['Тексты и деньги','Text and currency'],['Технические работы','Maintenance'],['О каждой продаже','On each sale'],['О пополнениях','On top-ups'],
- ['Новости магазина','Store news'],['БУДЬ В КУРСЕ','STAY UPDATED'],['Листайте →','Swipe →'],['Создать новость','Create news'],
- ['Новая новость','New announcement'],['Редактировать новость','Edit announcement'],['Заголовок (RU)','Title (RU)'],
- ['Текст новости (RU)','News text (RU)'],['Показывать на главной','Show on Home'],['Опубликовать','Publish'],
- ['Сохранено','Saved'],['Новость сохранена','Announcement saved'],['Удалить новость','Delete announcement'],
- ['Новость удалена','Announcement deleted'],['Состав покупки','Purchase details'],['Покупка нескольких товаров','Multi-item purchase'],
- ['Вы уже оставили отзыв','You already reviewed this purchase'],['Спасибо, что поделились впечатлением.','Thanks for sharing your feedback.'],
- ['Расскажите о покупке (необязательно)','Tell us about your purchase (optional)'],['Отправляем…','Submitting…'],
- ['Открыть подробнее','Read more'],['Доступный баланс','Available balance'],['МОЙ КОШЕЛЁК','MY WALLET'],
- ['Покупки','Purchases'],['История операций','Transaction history'],['Пополнения и списания','Deposits and purchases'],
- ['Никнейм','Display name'],['Поддержка','Support chat'],['Социальные сети','Social media'],['Подписывайтесь на нас','Follow us'],
- ['Промокод на бонус','Top-up promo code'],['Введите промокод для начисления бонуса','Enter a promo code to add a bonus'],
- ['Применить промокод','Apply promo code'],['Нет операций','No transactions yet'],['Пополнение баланса','Balance top-up'],
- ['Покупка: ','Purchase: '],['Списание','Debit'],['Пополнение','Credit'],['Открыть','Open'],['Подробнее','Learn more'],
- ['Код успешно активирован','Promo code redeemed'],['Ссылка','Link'],['Текст кнопки (RU)','Button text (RU)'],['Button text (EN)','Button text (EN)'],
- ['Ссылка кнопки (HTTPS)','Button URL (HTTPS)'],['Показывать на главной','Show on Home'],['Позиция в ленте','Carousel position'],
- ['Ссылка TikTok','TikTok URL'],['Ссылка Instagram','Instagram URL'],['Ссылка Telegram','Telegram URL'],['Ссылка WhatsApp','WhatsApp URL'],
- ['Сохранить','Save'],['Никнейм','Display name'],['Профиль','Profile'],['Промокод','Promo code'],['Способы пополнения','Top-up methods'],
- ['Ожидает проверки','Awaiting review'],['В обработке','Processing'],['Успешно','Completed'],['Отклонено','Declined'],
- ['Ваш баланс','Your balance'],['Пополнить баланс','Top up balance'],['Операции с балансом','Balance activity'],['Вопросы по покупке? Напишите нам.','Need help with a purchase? Message our support team.']
-];
-function localize(html) { if (lang() !== 'en') return html; for (const [a,b] of EN) html = html.split(a).join(b); return html; }
 let S, page = 'home', cat = 'Все', query = '', sort = 'pop', busy = false, shown, balance, rating = 5;
 let cart = store.get('cart', []), top_ = { amount: 500, method: 'sbp' }, promo = null, qty = 1, onlyStock = false, sub_ = 0;
 
@@ -161,7 +125,7 @@ const views = {
       <div id="found">${query ? list() : ''}</div>
       <div id="homebody" ${query ? 'hidden' : ''}>
       ${S.maintenance ? '<div class="notice">🛠 Идут технические работы, покупки скоро откроются.</div>' : ''}
-      ${S.news?.length ? `<section class="news-section"><div class="section-head"><div><span class="eyebrow">${lang()==='en'?'LATEST UPDATES':'БУДЬ В КУРСЕ'}</span><h2>${lang()==='en'?'News & updates':'Новости магазина'}</h2></div><span class="news-hint">${lang()==='en'?'Swipe →':'Листайте →'}</span></div><div class="news-rail">${S.news.map(n => `<button class="news-card" data-news="${n.id}" ${n.image_url ? `style="--news-image:url('${esc(n.image_url)}')"` : ''}><span class="news-shade"></span><span class="news-copy"><b>${esc(lang()==='en' ? (n.title_en || 'Announcement') : n.title)}</b><small>${esc(lang()==='en' ? (n.body_en || '') : n.body)}</small><em>${lang()==='en'?'Read more':'Подробнее'} ↗</em></span></button>`).join('')}</div></section>` : ''}
+      ${S.news?.length ? `<section class="news-section"><div class="section-head"><div><span class="eyebrow">${lang()==='en'?'LATEST UPDATES':'БУДЬ В КУРСЕ'}</span><h2>${lang()==='en'?'News & updates':'Новости магазина'}</h2></div><span class="news-hint">${lang()==='en'?'Swipe →':'Листайте →'}</span></div><div class="news-rail">${S.news.map(n => `<button class="news-card" data-news="${n.id}" ${n.image_url ? `style="--news-image:url('${esc(n.image_url)}')"` : ''}><span class="news-shade"></span><span class="news-copy"><b>${esc(lang()==='en' ? (n.title_en || 'Announcement') : n.title)}</b><small>${esc(plain(lang()==='en' ? (n.body_en || '') : n.body))}</small><em>${lang()==='en'?'Read more':'Подробнее'} ↗</em></span></button>`).join('')}</div></section>` : ''}
       ${(lang()==='en' ? S.announce_en : S.announce) ? `<div class="notice">${esc(lang()==='en'?S.announce_en:S.announce)}</div>` : ''}
       <section class="quick-categories"><div class="section-head"><div><span class="eyebrow">${lang()==='en'?'EXPLORE BY CATEGORY':'ВЫБИРАЙТЕ КАТЕГОРИЮ'}</span><h2>${lang()==='en'?'Browse categories':'Категории'}</h2></div><span class="news-hint">${lang()==='en'?'Swipe →':'Листайте →'}</span></div><div class="category-rail">${top.map(balloon).join('')}</div></section>
       <h2>${lang()==='en'?'Trending now':'Взлетают вверх'}</h2><div class="hot">${hot.map(p => `<button class="poster" data-product="${p.id}">${cover(p)}<span class="line"><span><b>${esc(pTitle(p))}</b><small>${esc(pSubtitle(p))}</small></span><span class="cost">${money(p.price)}</span></span></button>`).join('')}</div>
@@ -203,7 +167,7 @@ const views = {
     const subs = c ? children(c.id) : [];
     return `<div class="set"><button class="pill" data-cat="Все">← Разделы</button></div>
       ${c ? catCard(c, true) : '<h1>Избранное</h1>'}
-      ${subs.length ? `<div class="chips"><button class="chip ${sub_ ? '' : 'on'}" data-sub="0">Все</button>${subs.map(s => `<button class="chip ${sub_ === s.id ? 'on' : ''}" data-sub="${s.id}">${s.image_id ? '' : icon(s.icon)}${esc(s.name)}</button>`).join('')}</div>` : ''}
+      ${subs.length ? `<div class="chips"><button class="chip ${sub_ ? '' : 'on'}" data-sub="0">Все</button>${subs.map(s => `<button class="chip ${sub_ === s.id ? 'on' : ''}" data-sub="${s.id}">${s.image_id ? '' : icon(s.icon)}${esc(catName(s))}</button>`).join('')}</div>` : ''}
       ${filters()}<div id="list">${list()}</div>`;
   },
   cart() {
@@ -229,10 +193,7 @@ const views = {
       || empty(lang()==='en'?'No purchases yet':'Покупок пока нет', lang()==='en'?'Your purchased items will appear here':'Купленные товары будут здесь', `<button class="btn" data-go="home">${lang()==='en'?'Browse products':'За покупками'}</button>`));
   },
   support() {
-    const messages = S.support.map(m => `<article class="support-message ${m.from_admin ? 'from-team' : 'from-user'}">
-      <span class="message-author">${m.from_admin ? (lang()==='en'?'Support team':'Поддержка') : (lang()==='en'?'You':'Вы')}</span>
-      <p>${esc(m.text)}</p>
-    </article>`).join('');
+    const messages = bubbles();
     return `<section class="support-shell">
       <header class="support-heading">
         <div class="support-icon">${icon('headset')}</div>
@@ -260,11 +221,15 @@ const total = m => {
   const t = Math.ceil(top_.amount * (100 + m.fee) / 100 - 1e-9);
   return m.id === 'stars' ? Math.ceil(t / S.stars_rate - 1e-9) + ' Stars' : t + ' ₽';
 };
+// **жирный**, __курсив__, [текст](https://…), строки с «- » — список
+const rich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/__(.+?)__/g, '<i>$1</i>')
+  .replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s]+)\)/g, '<button class="inline-link" data-news-link="$2">$1</button>').replace(/^- /gm, '• ');
+const plain = s => String(s || '').replace(/\*\*|__/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
 const sheets = {
   news: id => {
     const n = S.news.find(x => x.id === id);
     if (!n) return [lang()==='en'?'News':'Новость', '<p class="mute">Новость недоступна.</p>'];
-    return [esc(lang()==='en' ? (n.title_en || 'Announcement') : n.title), `${n.image_url ? `<img class="news-detail-image" src="${esc(n.image_url)}" alt="">` : ''}<p class="pre">${esc(lang()==='en' ? (n.body_en || '') : n.body)}</p>${n.link_url ? `<button class="btn mt" data-news-link="${esc(n.link_url)}">${esc(lang()==='en'?(n.cta_text_en || 'Learn more'):(n.cta_text || 'Подробнее'))} ↗</button>` : ''}`];
+    return [esc(lang()==='en' ? (n.title_en || 'Announcement') : n.title), `${n.image_url ? `<img class="news-detail-image" src="${esc(n.image_url)}" alt="">` : ''}<p class="pre" data-raw>${rich(lang()==='en' ? (n.body_en || '') : n.body)}</p>${n.link_url ? `<button class="btn mt" data-news-link="${esc(n.link_url)}">${esc(lang()==='en'?(n.cta_text_en || 'Learn more'):(n.cta_text || 'Подробнее'))} ↗</button>` : ''}`];
   },
   product: id => {
     const p = prod(id), n = p.kind === 'code' ? Math.min(qty, p.stock || 1, 20) : 1, sum = cost(p) * n, lack = sum - S.balance;
@@ -291,6 +256,11 @@ const sheets = {
       <button class="btn" data-act="pay">${m.ready ? (lang()==='en'?'Continue to payment':'Перейти к оплате') : (lang()==='en'?'Unavailable':'Скоро будет')}</button>
       <div class="topup-promo"><h3>${lang()==='en'?'Have a bonus code?':'Есть бонусный промокод?'}</h3><input class="field" id="bonus" placeholder="${lang()==='en'?'Enter promo code':'Введите промокод'}"><button class="btn ghost" data-act="redeem">${lang()==='en'?'Apply code':'Применить промокод'}</button></div>`];
   },
+  bought: ids => [lang()==='en'?'Purchase complete':'Покупка оформлена', ids.map(id => S.orders.find(o => o.id === id)).filter(Boolean).map(o => `<div class="bought-item">
+      <div class="set"><b data-raw>${esc(o.title)}</b><b>${money(o.price)}</b></div>${o.status === 'pending' ? `<p class="notice">🕐 ${lang()==='en'?'We are working on it and will message you.':'Взяли в работу, напишем в чат.'}</p>`
+      : o.kind === 'file' ? `<p class="notice">📎 ${lang()==='en'?'The file was sent in the bot chat.':'Файл отправлен в чат с ботом.'}</p>`
+      : `<pre>${esc(o.content)}</pre><button class="btn ghost" data-copy="${o.id}">${icon('copy')} ${lang()==='en'?'Copy':'Скопировать'}</button>`}</div>`).join('')
+      + `<button class="btn mt" data-act="close">${lang()==='en'?'Done':'Готово'}</button>`],
   order: id => {
     const o = S.orders.find(x => x.id === id);
     const head = `<p><b>${esc(o.title)}</b> · ${money(o.price)}</p>${o.info ? `<p class="mute">${lang()==='en'?'Your details:':'Ваши данные:'} ${esc(o.info)}</p>` : ''}`;
@@ -308,7 +278,7 @@ const sheets = {
     <div class="set">Тема ${seg('look', [['light', 'Светлая'], ['dark', 'Тёмная']], store.get('look', 'light'))}</div>
     <div class="set">Язык ${seg('lang', [['ru', 'Русский'], ['en', 'English']], lang())}</div>
     <div class="set">Звук покупки ${seg('sound', [['1', 'Есть'], ['0', 'Нет']], store.get('sound', true) ? '1' : '0')}</div>
-    ${row('data-act="apikey"', 'code', 'API для реселлеров', 'Показать ключ')}<div id="key"></div>`],
+    `],
   about: () => [lang()==='en'?'About':'О нас', `<p class="pre">${esc(lang()==='en'?(S.about_en || S.about):S.about)}</p>`],
   reviews: () => ['Отзывы покупателей', S.reviews.map(reviewCard).join('') || '<p class="mute">Отзывов пока нет</p>'],
   support: () => ['Поддержка', `<p class="mute">${lang()==='en'?'Replies will appear here and in your bot chat. Never send passwords or verification codes.':'Ответ появится здесь и придёт в чат с ботом. Пароли и коды не присылайте.'}</p>
@@ -327,6 +297,27 @@ function countTo(to) {
   };
   requestAnimationFrame(step);
 }
+function unread() {
+  const b = document.querySelector('nav [data-go=support]');
+  b.querySelector('em')?.remove();
+  if (S.unread && page !== 'support') b.insertAdjacentHTML('beforeend', `<em class="dot">${S.unread}</em>`);
+}
+const bubbles = () => S.support.map(m => `<article class="support-message ${m.from_admin ? 'from-team' : 'from-user'}">
+      <span class="message-author">${m.from_admin ? (lang()==='en'?'Support team':'Поддержка') : (lang()==='en'?'You':'Вы')}</span>
+      <p>${esc(m.text)}</p>
+    </article>`).join('');
+let polling = false;
+async function refreshChat(force) {
+  if (!S || polling || document.hidden) return;
+  polling = true;
+  try {
+    const last = S.support.at(-1)?.id;
+    Object.assign(S, await request('chat')); S.unread = 0; unread();
+    const box = document.querySelector('.support-thread');
+    if (box && (force || S.support.at(-1)?.id !== last) && S.support.length) { box.innerHTML = bubbles(); box.scrollTop = box.scrollHeight; }
+  } catch {} finally { polling = false; }
+}
+setInterval(() => page === 'support' && refreshChat(), 5000);
 function badge() {
   const n = cart.filter(prod).length;
   $('#count').hidden = !n; $('#count').textContent = n;
@@ -343,19 +334,19 @@ function render() {
   $('#name').textContent = S.shop; document.title = S.shop;
   document.documentElement.style.setProperty('--accent', color(S.accent));
   if (typeof cat === 'number' && !catBy(cat)) cat = 'Все';
-  countTo(S.balance); badge();
+  countTo(S.balance); badge(); unread();
   document.body.classList.toggle('profile-page', ['profile','orders','cart'].includes(page));
   document.body.classList.toggle('support-page', page === 'support');
   if (page === 'admin') return window.Admin.render();
   const view = $('#view');
   view.classList.toggle('enter', shown !== page);
   shown = page;
-  view.innerHTML = localize(views[page]());
+  view.innerHTML = views[page]();
   tabs();
 }
 let shownSheet = null;
 function openSheet(title, html) {
-  $('#sheet').innerHTML = localize(`<div class="head">${title}<button data-act="close" aria-label="Закрыть">${icon('close')}</button></div>${html}`);
+  $('#sheet').innerHTML = (`<div class="head">${title}<button data-act="close" aria-label="Закрыть">${icon('close')}</button></div>${html}`);
   $('#shade').classList.add('open'); tg?.BackButton?.show();
 }
 const open_ = (name, id) => { openSheet(...sheets[name](id)); shownSheet = name === 'product' ? id : null; };
@@ -365,6 +356,7 @@ function go(p) {
   if (p === 'home') query = '';
   if (p === 'catalog') { cat = 'Все'; sub_ = 0; query = ''; }
   close_(); page = p; render(); scrollTo(0, 0);
+  if (p === 'support') refreshChat(true);
 }
 // Celebration: the purchased balloon bursts into colorful confetti.
 function tear() {
@@ -438,7 +430,7 @@ document.addEventListener('click', async e => {
     else if (d.buy) {
       const p = prod(+d.buy), info = $('#info')?.value.trim() || '';
       if (p.kind === 'manual' && !info) throw Error('Заполните: ' + (p.ask || 'данные для заказа'));
-      const b = await purchase(Array(p.kind === 'code' ? Math.min(qty, p.stock) : 1).fill(p.id), info); if (b) { go('orders'); open_('order', b[0].id); } }
+      const b = await purchase(Array(p.kind === 'code' ? Math.min(qty, p.stock) : 1).fill(p.id), info); if (b) { go('orders'); open_('bought', b.map(x => x.id)); } }
     else if (d.wait) { await api('wait', { id: +d.wait }); open_('product', +d.wait); }
     else if (d.amount) { top_.amount = +d.amount; open_('topup'); }
     else if (d.method) { top_.method = d.method; open_('topup'); }
@@ -458,7 +450,7 @@ document.addEventListener('click', async e => {
     }
     else if (d.act === 'close') close_();
     else if (d.act === 'sort') { sort = { pop: 'cheap', cheap: 'rich', rich: 'pop' }[sort]; render(); }
-    else if (d.act === 'checkout') { if (await purchase(cart.filter(prod))) { cart = []; store.set('cart', cart); go('orders'); } }
+    else if (d.act === 'checkout') { const b = await purchase(cart.filter(prod)); if (b) { cart = []; store.set('cart', cart); go('orders'); open_('bought', b.map(x => x.id)); } }
     else if (d.act === 'pay') {
       if (!S.methods.find(m => m.id === top_.method).ready) toast('Этот способ оплаты скоро будет 🚧');
       else {
@@ -470,7 +462,6 @@ document.addEventListener('click', async e => {
     }
     else if (d.act === 'send') { const message = $('#msg')?.value.trim(); if (!message) throw Error(lang()==='en'?'Write a message first':'Напишите сообщение'); await api('support', { text: message }); render(); toast(lang()==='en'?'Message sent':'Сообщение отправлено'); }
     else if (d.act === 'operator') tg?.openTelegramLink('https://t.me/' + S.support_username);
-    else if (d.act === 'apikey') { const r = await api('apikey'); $('#key').innerHTML = `<pre>${esc(r.api_key)}</pre><p class="mute">Никому не передавайте ключ.</p>`; }
     else if (d.act === 'admin') { await loadAdmin(); close_(); page = 'admin'; shown = null; tabs(); await window.Admin.open(); }
   } catch (err) { toast(err.message); }
   finally { busy = false; }
@@ -495,7 +486,7 @@ document.addEventListener('visibilitychange', () => {
 
 document.documentElement.dataset.theme = store.get('look', 'light');
 document.documentElement.lang = lang();
-document.querySelectorAll('nav button').forEach(b => b.insertAdjacentHTML('afterbegin', icon(b.dataset.go)));
+document.querySelectorAll('nav button').forEach(b => b.insertAdjacentHTML('afterbegin', icon({ support: 'headset', profile: 'user' }[b.dataset.go] || b.dataset.go)));
 $('#wallet').innerHTML = icon('wallet');
 // шторку можно закрыть свайпом вниз за заголовок
 let startY = null;
