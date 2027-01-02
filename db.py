@@ -95,6 +95,51 @@ def migrate():
         except sqlite3.OperationalError:
             pass
     link_categories()
+    seed_market_categories()
+
+
+
+def seed_market_categories():
+    # Create the starter catalogue tree without adding fake products or stock.
+    roots = [
+        ("Игры", "Games", "game", "#5b7cfa", 10),
+        ("Нейросети", "AI tools", "ai", "#8067e8", 20),
+        ("Сервисы", "Services", "service", "#16a6a1", 30),
+        ("Подарочные карты", "Gift cards", "gift", "#e79a36", 40),
+    ]
+    root_ids = {}
+    for name, name_en, icon, color, sort in roots:
+        row = one("SELECT id FROM categories WHERE name=? AND parent_id=0 ORDER BY id LIMIT 1", name)
+        if row:
+            cid = row["id"]
+            run("UPDATE categories SET name_en=?,icon=?,color=?,sort=? WHERE id=?", name_en, icon, color, sort, cid)
+        else:
+            cid = run("INSERT INTO categories(name,name_en,parent_id,icon,color,sort) VALUES(?,?,0,?,?,?)",
+                      name, name_en, icon, color, sort)
+        root_ids[name] = cid
+    for legacy, parent in {"Игровая валюта":"Игры", "Софт":"Сервисы", "Подписки":"Сервисы",
+                           "Гайды и файлы":"Сервисы", "Услуги":"Сервисы"}.items():
+        row = one("SELECT id FROM categories WHERE name=? ORDER BY id LIMIT 1", legacy)
+        if row:
+            run("UPDATE categories SET parent_id=? WHERE id=?", root_ids[parent], row["id"])
+    children = {
+        "Игры": [("PUBG Mobile","PUBG Mobile","game","#f0a23b"),("Arena Breakout","Arena Breakout","shield","#6c8c72"),
+                 ("Genshin Impact","Genshin Impact","spark","#6b9de7"),("Mobile Legends","Mobile Legends","game","#a47be5"),
+                 ("Roblox","Roblox","play","#566477")],
+        "Нейросети": [("ChatGPT","ChatGPT","ai","#17a889"),("Claude","Claude","ai","#bd7959"),("Gemini","Gemini","spark","#527bd5")],
+        "Сервисы": [("Telegram","Telegram","chat","#299bd6"),("Discord","Discord","chat","#6975d5")],
+        "Подарочные карты": [("iTunes","Apple Gift Cards","gift","#a36acb"),
+                             ("PlayStation Network","PlayStation Network","play","#477bd2"),
+                             ("Steam Global","Steam Global","game","#52616d")]
+    }
+    for parent, items in children.items():
+        for offset, (name, name_en, icon, color) in enumerate(items, 1):
+            row = one("SELECT id FROM categories WHERE name=? AND parent_id=? ORDER BY id LIMIT 1", name, root_ids[parent])
+            if row:
+                run("UPDATE categories SET name_en=?,icon=?,color=?,sort=? WHERE id=?", name_en, icon, color, offset, row["id"])
+            else:
+                run("INSERT INTO categories(name,name_en,parent_id,icon,color,sort) VALUES(?,?,?,?,?,?)",
+                    name, name_en, root_ids[parent], icon, color, offset)
 
 
 STYLE = {"Игры": ("game", "#2fb38a"), "Нейросети": ("ai", "#8a6cf0"), "Игровая валюта": ("coin", "#f59f30"),
