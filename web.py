@@ -17,7 +17,7 @@ import shop
 def load_static():
     """Файлы читаются и сжимаются один раз при старте."""
     files = {}
-    types = {"index.html": "text/html", "style.css": "text/css", "app.js": "text/javascript", "admin.js": "text/javascript", "logo.svg": "image/svg+xml"}
+    types = {"index.html": "text/html", "style.css": "text/css", "app.js": "text/javascript", "admin.js": "text/javascript", "i18n.js": "text/javascript", "logo.svg": "image/svg+xml"}
     for name, ctype in types.items():
         raw = (config.ROOT / "webapp" / name).read_bytes()
         files["/" + name] = (raw, gzip.compress(raw, 9), f'"{hashlib.sha1(raw).hexdigest()[:16]}"', ctype)
@@ -47,6 +47,15 @@ def check_init_data(raw):
     return json.loads(data.get("user", "null"))
 
 
+def chat(uid, seen=False):
+    items = db.q("SELECT id,from_admin,text FROM support WHERE user_id=? ORDER BY id DESC LIMIT 50", uid)[::-1]
+    if seen and items:
+        db.run("UPDATE users SET support_seen=? WHERE id=?", items[-1]["id"], uid)
+    unread = db.one("SELECT COUNT(*) n FROM support s JOIN users u ON u.id=s.user_id "
+                    "WHERE s.user_id=? AND s.from_admin=1 AND s.id>u.support_seen", uid)["n"]
+    return {"support": items, "unread": unread}
+
+
 def state(uid):
     user = shop.ensure_user(uid)
     stats = db.one("SELECT COUNT(*) reviews, ROUND(AVG(stars),1) rating FROM reviews")
@@ -70,19 +79,21 @@ def state(uid):
                           ORDER BY o.id DESC LIMIT 50""", user.get("lang", "ru"), user.get("lang", "ru"), uid),
         "transactions": db.q("""SELECT kind,amount,reason,created,ref FROM (
           SELECT 'topup' kind, amount, CASE WHEN ?='en' THEN 'Balance top-up' ELSE 'Пополнение баланса' END reason, created, id ref
-            FROM payments WHERE user_id=? AND status='paid'
+            FROM payments WHERE user_id=? AND status IN ('paid','refunded')
+          UNION ALL SELECT 'refund' kind, -amount, 'Возврат Stars' reason, created, id ref
+            FROM payments WHERE user_id=? AND status='refunded'
           UNION ALL SELECT 'purchase' kind, -o.price amount,
             CASE WHEN ?='en' THEN 'Purchase: ' ELSE 'Покупка: ' END ||
             CASE WHEN ?='en' AND p.title_en<>'' THEN p.title_en ELSE p.title END reason, o.created, o.id ref
             FROM orders o JOIN products p ON p.id=o.product_id WHERE o.user_id=?
           UNION ALL SELECT 'adjustment' kind, amount, COALESCE(reason,CASE WHEN ?='en' THEN 'Balance adjustment' ELSE 'Корректировка баланса' END) reason, created, id ref
             FROM balance_log WHERE user_id=?
-        ) ORDER BY created DESC LIMIT 100""", user.get("lang", "ru"), uid, user.get("lang", "ru"), user.get("lang", "ru"), uid, user.get("lang", "ru"), uid),
+        ) ORDER BY created DESC LIMIT 100""", user.get("lang", "ru"), uid, uid, user.get("lang", "ru"), user.get("lang", "ru"), uid, user.get("lang", "ru"), uid),
         "reviews": db.q("""SELECT r.stars,r.text,r.created,
                            CASE WHEN ?='en' AND p.title_en<>'' THEN p.title_en ELSE p.title END title
                            FROM reviews r JOIN products p ON p.id=r.product_id ORDER BY r.created DESC LIMIT 20""", user.get("lang", "ru")),
         "waitlist": [r["product_id"] for r in db.q("SELECT product_id FROM waitlist WHERE user_id=?", uid)],
-        "support": db.q("SELECT from_admin,text FROM support WHERE user_id=? ORDER BY id DESC LIMIT 30", uid)[::-1],
+        **chat(uid),
 
     }
 
@@ -114,10 +125,6 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
-    def reseller(self):
-        key = self.headers.get("X-Api-Key")
-        return db.one("SELECT id FROM users WHERE api_key=?", key) if key else None
-
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/health":
@@ -134,11 +141,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             return self.reply(200, raw, ctype, packed, etag)
-        if path == "/reseller/products":
-            if not self.reseller():
-                return self.reply(401, {"error": "Неверный ключ"})
-            keys = ("id", "category", "title", "title_en", "subtitle", "subtitle_en", "price", "stock")
-            return self.reply(200, [{k: p[k] for k in keys} for p in shop.products()])
         self.reply(404, {"error": "not found"})
 
     do_HEAD = do_GET
@@ -177,11 +179,6 @@ class Handler(BaseHTTPRequestHandler):
             if path in ("/pay/success", "/pay/fail"):
                 return self.pay_page(path)
             body = json.loads(raw or b"{}")
-            if path == "/reseller/order":
-                user = self.reseller()
-                if not user:
-                    return self.reply(401, {"error": "Неверный ключ"})
-                return self.reply(200, shop.buy(user["id"], [int(body["product_id"])])[0])
             tg_user = check_init_data(self.headers.get("X-Init-Data", ""))
             if not tg_user:
                 return self.reply(401, {"error": "Откройте магазин из Telegram"})
@@ -194,6 +191,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(403, {"error": "Нет доступа"})
                 return self.reply(200, admin.handle(uid, path[11:], body))
             extra = {}
+            if path == "/api/chat":          # частый опрос: только сообщения
+                return self.reply(200, chat(uid, seen=True))
             if path == "/api/buy":
                 extra["bought"] = shop.buy(uid, [int(x) for x in body["ids"]], str(body.get("promo") or "")[:32], str(body.get("info") or ""))
             elif path == "/api/resend":
@@ -221,8 +220,6 @@ class Handler(BaseHTTPRequestHandler):
                 shop.support_message(uid, str(body["text"]))
             elif path == "/api/review":
                 shop.add_review(uid, int(body["order"]), int(body["stars"]), str(body.get("text", ""))[:500])
-            elif path == "/api/apikey":
-                extra["api_key"] = shop.api_key(uid)
             elif path != "/api/state":
                 return self.reply(404, {"error": "not found"})
             self.reply(200, {**state(uid), **extra})

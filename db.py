@@ -76,6 +76,7 @@ def migrate():
                           ("users", "banned INTEGER NOT NULL DEFAULT 0"),
                           ("users", "username TEXT NOT NULL DEFAULT ''"),
                           ("users", "lang TEXT NOT NULL DEFAULT 'ru'"),
+                          ("users", "support_seen INTEGER NOT NULL DEFAULT 0"),
                           ("orders", "refunded INTEGER NOT NULL DEFAULT 0"),
                           ("products", "kind TEXT NOT NULL DEFAULT 'code'"),
                           ("products", "content TEXT NOT NULL DEFAULT ''"),
@@ -95,7 +96,11 @@ def migrate():
         except sqlite3.OperationalError:
             pass
     link_categories()
-    seed_market_categories()
+    if not one("SELECT 1 x FROM settings WHERE key='catalog_seeded'"):
+        # если разделы из этого набора уже есть, ваши правки не трогаем
+        if not one("SELECT 1 x FROM categories WHERE name IN ('PUBG Mobile','ChatGPT','Steam Global')"):
+            seed_market_categories()
+        run("INSERT INTO settings VALUES('catalog_seeded','true')")
 
 
 

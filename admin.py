@@ -10,7 +10,7 @@ import db
 import shop
 import tg
 
-ICONS = ("game", "ai", "spark", "coin", "gift", "code", "box", "star", "card", "shield", "play", "tool")
+ICONS = ("game", "ai", "spark", "coin", "gift", "code", "box", "star", "card", "shield", "play", "tool", "service", "chat", "controller")
 KINDS = ("code", "link", "file", "manual")
 _broadcast = ThreadPoolExecutor(1)  # отдельно, чтобы рассылка не задерживала выдачу заказов
 
@@ -308,7 +308,8 @@ def upload_image(_, b):
 
 def clean_images():
     db.run("""DELETE FROM images WHERE created<? AND id NOT IN (SELECT image_id FROM categories)
-              AND id NOT IN (SELECT image_id FROM products WHERE active>=0)""", db.now() - 3600)
+              AND id NOT IN (SELECT image_id FROM products WHERE active>=0)
+              AND '/img/' || id NOT IN (SELECT image_url FROM announcements)""", db.now() - 3600)
 
 
 def refund_stars(_, b):
@@ -336,10 +337,21 @@ TEXTS = {"shop_name": 40, "welcome": 300, "welcome_en": 300, "btn_app": 40, "btn
 
 
 def settings(_, __):
-    keys = ("announce", "announce_en", "about", "about_en", "support_username", "maintenance", "ref_percent", "usd_rate", "channel_url",
+    keys = ("announce", "announce_en", "about", "about_en", "support_username", "maintenance", "usd_rate", "channel_url",
             "accent", "stars_rate", "low_stock", "notify_sales", "notify_payments", "banner_id",
             "social_tiktok", "social_instagram", "social_telegram", "social_whatsapp", *TEXTS)
     return {**{k: shop.setting(k) for k in keys}, "methods": shop.methods()}
+
+
+def social(kind, value):
+    """Ссылка, @ник или (для WhatsApp) номер телефона."""
+    value = str(value or "").strip()[:200]
+    base = {"tiktok": "https://www.tiktok.com/@", "instagram": "https://www.instagram.com/", "telegram": "https://t.me/"}
+    if kind in base and re.fullmatch(r"@[A-Za-z0-9_.]{2,40}", value):
+        return base[kind] + value[1:]
+    if kind == "whatsapp" and re.fullmatch(r"\+?[\d ()-]{7,20}", value):
+        return "https://wa.me/" + re.sub(r"\D", "", value)
+    return value
 
 
 def save_settings(_, b):
@@ -347,14 +359,14 @@ def save_settings(_, b):
         "announce": str(b["announce"]).strip()[:200], "announce_en": str(b.get("announce_en", "")).strip()[:200], "about": str(b["about"]).strip()[:1500],
         "about_en": str(b.get("about_en", "")).strip()[:1500],
         "support_username": str(b["support_username"]).strip().lstrip("@"), "maintenance": bool(b["maintenance"]),
-        "ref_percent": number(b["ref_percent"], 0, 50), "usd_rate": number(b["usd_rate"], 1, 10000),
+        "usd_rate": number(b["usd_rate"], 1, 10000),
         "stars_rate": number(b["stars_rate"], 0.1, 100), "low_stock": int(number(b["low_stock"], 0, 1000)),
         "notify_sales": bool(b["notify_sales"]), "notify_payments": bool(b["notify_payments"]),
         "channel_url": str(b["channel_url"]).strip()[:200], "accent": str(b["accent"]),
-        "social_tiktok": str(b.get("social_tiktok", "")).strip()[:200],
-        "social_instagram": str(b.get("social_instagram", "")).strip()[:200],
-        "social_telegram": str(b.get("social_telegram", "")).strip()[:200],
-        "social_whatsapp": str(b.get("social_whatsapp", "")).strip()[:200],
+        "social_tiktok": social("tiktok", b.get("social_tiktok")),
+        "social_instagram": social("instagram", b.get("social_instagram")),
+        "social_telegram": social("telegram", b.get("social_telegram")),
+        "social_whatsapp": social("whatsapp", b.get("social_whatsapp")),
         **{k: str(b[k]).strip()[:n] for k, n in TEXTS.items()},
         "methods": {k: {"enabled": bool(v["enabled"]), "fee": number(v["fee"], 0, 50),
                         "min": int(number(v["min"], 10, 100_000))}
@@ -385,13 +397,16 @@ def save_news(_, b):
     image_url = str(b.get("image_url", "")).strip()[:500]
     link_url = str(b.get("link_url", "")).strip()[:500]
     need(title, "Введите заголовок новости")
+    own = re.fullmatch(r"/img/\d+", image_url)
     for value, label in ((image_url, "изображения"), (link_url, "ссылки")):
-        need(not value or (len(value) <= 500 and re.fullmatch(r"https://[^\s\"'<>;()]+", value)),
+        need(not value or (own and value == image_url) or (len(value) <= 500 and re.fullmatch(r"https://[^\s\"'<>;()]+", value)),
              f"URL {label} должен быть безопасной HTTPS-ссылкой")
     cta_text = str(b.get("cta_text", "")).strip()[:40]
     cta_text_en = str(b.get("cta_text_en", "")).strip()[:40]
     sort = int(number(b.get("sort", 0), -10000, 10000))
     active = int(bool(b.get("active", True)))
+    if b.get("notify") and active:
+        send_news(title, body, title_en, body_en)
     if b.get("id"):
         db.run("UPDATE announcements SET title=?,body=?,title_en=?,body_en=?,image_url=?,link_url=?,active=?,cta_text=?,cta_text_en=?,sort=? WHERE id=?",
                title, body, title_en, body_en, image_url, link_url, active, cta_text, cta_text_en, sort, int(b["id"]))
@@ -399,6 +414,14 @@ def save_news(_, b):
     sort = sort or db.one("SELECT COALESCE(MAX(sort),0)+1 n FROM announcements")["n"]
     return {"id": db.run("INSERT INTO announcements(title,body,title_en,body_en,image_url,link_url,active,sort,created,cta_text,cta_text_en) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                          title, body, title_en, body_en, image_url, link_url, active, sort, db.now(), cta_text, cta_text_en)}
+
+
+def send_news(title, body, title_en, body_en):
+    plain = lambda t: re.sub(r"\*\*|__", "", re.sub(r"\[([^\]]+)\]\((https://[^)\s]+)\)", r"\1: \2", t))
+    for u in db.q("SELECT id,lang FROM users WHERE banned=0"):
+        en = u["lang"] == "en"
+        text = f"📰 {(en and title_en) or title}\n\n{plain((en and body_en) or body)}"
+        _broadcast.submit(lambda i=u["id"], m=text[:3900]: (tg.send(i, m), time.sleep(0.06)))
 
 
 def delete_news(_, b):

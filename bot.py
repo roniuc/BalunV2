@@ -11,7 +11,7 @@ import tg
 
 waiting = {}       # user_id -> "support" | "review:<order>"
 bot_username = ""
-banner_id = None
+banner_ids = {}
 files = {}         # админ -> присланный файл, который ждёт привязки
 
 
@@ -26,19 +26,19 @@ def tr(uid, ru, en):
 
 def update_menu(uid):
     if config.WEBAPP_URL:
-        return tg.call("setChatMenuButton", chat_id=uid, menu_button={"type": "web_app", "text": tr(uid, "Открыть", "Open"),
+        return tg.call("setChatMenuButton", chat_id=uid, menu_button={"type": "web_app", "text": "Open",
                                                                          "web_app": {"url": config.WEBAPP_URL + "/"}})
     return None
 
 
 def menu_kb(uid=None):
-    app = {"text": tr(uid, "✨ Открыть", "✨ Open") if uid else "✨ Open", "style": "primary"}
+    app = {"text": tr(uid, shop.setting("btn_app"), "✨️ Open") if uid else "✨️ Open", "style": "primary"}
     if config.WEBAPP_URL:
         app["web_app"] = {"url": config.WEBAPP_URL + "/"}
     else:
         app["callback_data"] = "nourl"
-    kb = [[app], [{"text": tr(uid, "О нас", "About") if uid else "About", "callback_data": "about"},
-                  {"text": tr(uid, "Поддержка", "Support") if uid else "Support", "callback_data": "support"}]]
+    kb = [[app], [{"text": tr(uid, shop.setting("btn_about"), "About") if uid else "About", "callback_data": "about"},
+                  {"text": tr(uid, shop.setting("btn_support"), "Support") if uid else "Support", "callback_data": "support"}]]
     if shop.setting("channel_url"):
         kb.append([{"text": tr(uid, "📣 Наш канал", "📣 Our channel") if uid else "📣 Our channel", "url": shop.setting("channel_url")}])
     return kb
@@ -49,23 +49,23 @@ def back_kb(uid):
 
 
 def home(uid, msg=None):
-    global banner_id
+    lang = user_lang(uid)
     if msg:
         tg.call("deleteMessage", chat_id=uid, message_id=msg["message_id"])
     caption = f"{shop.setting('shop_name')}\n{shop.setting('welcome_en') if user_lang(uid) == 'en' else shop.setting('welcome')}"
     # Telegram menu button is configured per chat so its label follows the user's language.
     if config.WEBAPP_URL:
-        tg.call("setChatMenuButton", chat_id=uid, menu_button={"type": "web_app", "text": tr(uid, "Открыть", "Open"),
+        tg.call("setChatMenuButton", chat_id=uid, menu_button={"type": "web_app", "text": "Open",
                                                                  "web_app": {"url": config.WEBAPP_URL + "/"}})
     params = dict(chat_id=uid, caption=caption, reply_markup={"inline_keyboard": menu_kb(uid)})
-    photo = shop.setting("banner_id") or banner_id
+    photo = shop.setting("banner_id") or banner_ids.get(lang)
     if photo:
         res = tg.call("sendPhoto", photo=photo, **params)
     else:
-        data = (config.ROOT / "assets" / "banner.png").read_bytes()
+        data = (config.ROOT / "assets" / ("banner_en.png" if lang == "en" else "banner.png")).read_bytes()
         res = tg.call("sendPhoto", _files={"photo": ("banner.png", data)}, **params)
         if res and res.get("photo"):
-            banner_id = res["photo"][-1]["file_id"]
+            banner_ids[lang] = res["photo"][-1]["file_id"]
     if not res:
         tg.send(uid, caption, menu_kb(uid))
 
@@ -266,6 +266,8 @@ def poll():
     if not me:
         raise SystemExit("Не удалось подключиться: проверьте BOT_TOKEN и сеть")
     bot_username = me["username"]
+    if config.WEBAPP_URL:
+        tg.call("setChatMenuButton", menu_button={"type": "web_app", "text": "Open", "web_app": {"url": config.WEBAPP_URL + "/"}})
     offset = 0
     while True:
         updates = tg.call("getUpdates", offset=offset, timeout=30, _timeout=40)

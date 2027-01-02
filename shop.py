@@ -40,9 +40,10 @@ def set_setting(key, value):
            key, json.dumps(value, ensure_ascii=False))
 
 
-def notify_admins(text):
+def notify_admins(text, en=None):
     for admin_id in config.ADMIN_IDS:
-        tg.send_later(admin_id, text)
+        row = db.one("SELECT lang FROM users WHERE id=?", admin_id)
+        tg.send_later(admin_id, en if en and row and row["lang"] == "en" else text)
 
 
 def check_promo(c, uid, code, kind):
@@ -69,6 +70,8 @@ def redeem_bonus(uid, code):
         p = check_promo(c, uid, code, "bonus")
         use_promo(c, uid, p["code"])
         c.execute("UPDATE users SET balance=balance+? WHERE id=?", (p["value"], uid))
+        c.execute("INSERT INTO balance_log(user_id,amount,reason,admin_id,created) VALUES(?,?,?,0,?)",
+                  (uid, p["value"], f"Промокод {p['code']}", db.now()))
     return p["value"]
 
 
@@ -200,15 +203,18 @@ def buy(uid, product_ids, promo=None, info=""):
         deliver(uid, o["id"], o["title"], o["kind"], o["content"])
         if o["kind"] == "manual":
             notify_admins(f"🛠 Нужно выполнить заказ №{o['id']}: {o['title']}, клиент {uid}\n"
-                          f"Данные: {info.strip()[:500]}\nАдмин-панель → Заказы")
+                          f"Данные: {info.strip()[:500]}\nАдмин-панель → Заказы",
+                          f"🛠 Order #{o['id']} needs fulfilment: {o['title']}, customer {uid}\nDetails: {info.strip()[:500]}\nAdmin panel → Orders")
     if setting("notify_sales"):
         for o in result:
-            notify_admins(f"🛒 Продажа №{o['id']}: {o['title']} за {money(o['price'])}, клиент {uid}")
+            notify_admins(f"🛒 Продажа №{o['id']}: {o['title']} за {money(o['price'])}, клиент {uid}",
+                          f"🛒 Sale #{o['id']}: {o['title']} for {money(o['price'])}, customer {uid}")
     for pid in set(product_ids):
         row = db.one("SELECT p.title, p.kind, (SELECT COUNT(*) FROM stock s WHERE s.product_id=p.id AND s.order_id IS NULL) n "
                      "FROM products p WHERE p.id=?", pid)
         if row["kind"] == "code" and row["n"] <= setting("low_stock"):
-            notify_admins(f"⚠️ Заканчивается склад: {row['title']} (№{pid}), осталось {row['n']}")
+            notify_admins(f"⚠️ Заканчивается склад: {row['title']} (№{pid}), осталось {row['n']}",
+                          f"⚠️ Low stock: {row['title']} (#{pid}), {row['n']} left")
     return [{"id": o["id"], "title": o["title"], "content": "" if o["kind"] == "file" else o["content"]}
             for o in result]
 
@@ -411,7 +417,8 @@ def complete_payment(pid, external_id=None):
     message = f"✅ Balance topped up by {money(p['amount'])}" if u.get("lang") == "en" else f"✅ Баланс пополнен на {money(p['amount'])}"
     tg.send(p["user_id"], message)
     if setting("notify_payments"):
-        notify_admins(f"💳 Пополнение №{pid}: {money(p['amount'])}, клиент {p['user_id']}")
+        notify_admins(f"💳 Пополнение №{pid}: {money(p['amount'])}, клиент {p['user_id']}",
+                      f"💳 Top-up #{pid}: {money(p['amount'])}, customer {p['user_id']}")
     return True
 
 
@@ -437,11 +444,3 @@ def support_message(uid, text):
     db.run("INSERT INTO support(user_id,from_admin,text,created) VALUES(?,0,?,?)", uid, text, db.now())
     for admin in config.ADMIN_IDS:
         tg.send_later(admin, f"💬 Вопрос от {uid}:\n{text}\n\nОтветить: админ-панель или /reply {uid} текст")
-
-
-def api_key(uid):
-    key = db.one("SELECT api_key FROM users WHERE id=?", uid)["api_key"]
-    if not key:
-        key = secrets.token_urlsafe(24)
-        db.run("UPDATE users SET api_key=? WHERE id=?", key, uid)
-    return key

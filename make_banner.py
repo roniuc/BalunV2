@@ -18,6 +18,9 @@ svg{{position:absolute;left:800px;top:70px;width:300px;height:360px;transform:ro
 with sync_playwright() as p:
     br = p.chromium.launch()
     page = br.new_page(viewport={"width": 1200, "height": 500})
-    page.set_content(html)
-    page.screenshot(path=str(config.ROOT / "assets" / "banner.png"))
+    for name, text in (("banner.png", html), ("banner_en.png", html.replace("Цифровой магазин", "Digital store")
+                                                 .replace("Игры, подписки и нейросети", "Games, subscriptions and AI")
+                                                 .replace("Игры и нейросети", "Games and AI"))):
+        page.set_content(text)
+        page.screenshot(path=str(config.ROOT / "assets" / name))
     br.close()
