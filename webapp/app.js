@@ -17,10 +17,15 @@ const P = {
   star: 'M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.1L12 17l-5.6 3 1.2-6.1L3 9.6 9.3 8.8z',
   user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c0-4 4-6 8-6s8 2 8 6', info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5h.01',
   gear: 'M4 7h10m4 0h2M4 17h2m4 0h10M16 5v4M8 15v4', copy: 'M9 9h11v11H9zM15 5H4v11', close: 'M6 6l12 12M18 6 6 18', arrow: 'M5 12h14m-5-5 5 5-5 5', card: 'M3 5h18v14H3zM3 10h18M7 15h4',
+  service: 'M12 3a9 9 0 1 0 9 9M12 7v5l3 2M17 3h4v4',
+  headset: 'M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v7H5a2 2 0 0 1-2-2v-5zm18 0h-4v7h2a2 2 0 0 0 2-2v-5z',
+  send: 'M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z',
+  controller: 'M7 8h10a5 5 0 0 1 4.7 6.7l-1 2.8a2 2 0 0 1-3.3.8L15 16H9l-2.4 2.3a2 2 0 0 1-3.3-.8l-1-2.8A5 5 0 0 1 7 8zM8 11v4m-2-2h4M16 12h.01M18 14h.01',
+  shieldcheck: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.2 2.2 4.8-5',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24"><path d="${P[n] || P.box}"/></svg>`;
 const catIcon = c => ({ 'Игры': 'game', 'Нейросети': 'ai', 'Игровая валюта': 'coin', 'Подарочные карты': 'gift',
-  'Софт': 'shield', 'Подписки': 'play', 'Гайды и файлы': 'code', 'Услуги': 'tool' })[c] || 'box';
+  'Софт': 'shield', 'Подписки': 'play', 'Гайды и файлы': 'code', 'Услуги': 'tool', 'Сервисы': 'service', 'PUBG Mobile': 'controller', 'Arena Breakout': 'shield', 'Genshin Impact': 'spark', 'Mobile Legends': 'game', 'Roblox': 'play', 'ChatGPT': 'ai', 'Claude': 'ai', 'Gemini': 'spark', 'Telegram': 'chat', 'Discord': 'chat', 'iTunes': 'gift', 'PlayStation Network': 'play', 'Steam Global': 'game', 'Games': 'game', 'AI tools': 'ai', 'Services': 'service', 'Gift cards': 'gift' })[c] || 'box';
 const haptic = t => tg?.HapticFeedback?.impactOccurred(t || 'light');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const color = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#5b8def';
@@ -121,7 +126,17 @@ const card = p => `<div class="prod ${p.stock ? '' : 'out'}" role="button" tabin
   <span class="price"><span>${off(p) ? `<s>${money(p.old_price)}</s>` : ''}${money(p.price)}</span>
   ${p.stock && p.kind !== 'manual' ? `<button class="add" data-add="${p.id}" aria-label="В корзину">+</button>` : p.stock ? '' : '<span class="badge">Нет</span>'}</span></div>`;
 const grid = l => `<div class="grid">${l.map(card).join('')}</div>`;
-const balloon = c => `<button class="balloon" data-cat="${c.id}" style="--c:${color(c.color)}"><b ${c.image_id ? `style="background-image:url(/img/${+c.image_id})"` : ''}>${c.image_id ? '' : icon(c.icon)}</b><em></em>${esc(catName(c))}</button>`;
+const balloon = c => `<button class="category-tile" data-cat="${c.id}" style="--c:${color(c.color)}"><span class="category-glyph">${c.image_id ? img(c.image_id) : icon(catIcon(catName(c)) || c.icon)}</span><span class="category-title">${esc(catName(c))}</span><small>${lang()==='en'?'Explore':'Открыть'} ${icon('arrow')}</small></button>`;
+const orderHint = p => {
+  const n = `${p.title || ''} ${p.category || ''}`.toLowerCase();
+  if (n.includes('mobile legends')) return lang()==='en' ? 'Enter your User ID and Zone ID' : 'Укажите User ID и Zone ID';
+  if (n.includes('genshin')) return lang()==='en' ? 'Enter your UID and server' : 'Укажите UID и сервер';
+  if (n.includes('pubg') || n.includes('arena breakout')) return lang()==='en' ? 'Enter your player UID and region/server' : 'Укажите игровой UID и регион/сервер';
+  if (n.includes('telegram')) return lang()==='en' ? 'Enter the recipient @username and subscription duration' : 'Укажите @username получателя и срок подписки';
+  if (n.includes('playstation') || n.includes('itunes') || n.includes('steam')) return lang()==='en' ? 'Enter the required account region only' : 'Укажите только регион аккаунта';
+  if (n.includes('roblox')) return lang()==='en' ? 'For gift-card delivery, no account password is needed' : 'Для выдачи подарочной карты пароль от аккаунта не нужен';
+  return lang()==='en' ? 'Enter only the details required to fulfil this order' : 'Укажите только данные, необходимые для выполнения заказа';
+};
 const catCard = (c, banner) => `<${banner ? 'div' : 'button'} class="cat ${banner ? 'banner' : ''}" style="--c:${color(c.color)}" ${banner ? '' : `data-cat="${c.id}"`}>
   ${c.image_id ? img(c.image_id) : icon(c.icon)}<span>${esc(catName(c))}<small>${lang()==='en'?'Products:':'Товаров:'} ${S.products.filter(p => inCat(p, c.id)).length}</small></span></${banner ? 'div' : 'button'}>`;
 
@@ -148,7 +163,7 @@ const views = {
       ${S.maintenance ? '<div class="notice">🛠 Идут технические работы, покупки скоро откроются.</div>' : ''}
       ${S.news?.length ? `<section class="news-section"><div class="section-head"><div><span class="eyebrow">${lang()==='en'?'LATEST UPDATES':'БУДЬ В КУРСЕ'}</span><h2>${lang()==='en'?'News & updates':'Новости магазина'}</h2></div><span class="news-hint">${lang()==='en'?'Swipe →':'Листайте →'}</span></div><div class="news-rail">${S.news.map(n => `<button class="news-card" data-news="${n.id}" ${n.image_url ? `style="--news-image:url('${esc(n.image_url)}')"` : ''}><span class="news-shade"></span><span class="news-copy"><b>${esc(lang()==='en' ? (n.title_en || 'Announcement') : n.title)}</b><small>${esc(lang()==='en' ? (n.body_en || '') : n.body)}</small><em>${lang()==='en'?'Read more':'Подробнее'} ↗</em></span></button>`).join('')}</div></section>` : ''}
       ${(lang()==='en' ? S.announce_en : S.announce) ? `<div class="notice">${esc(lang()==='en'?S.announce_en:S.announce)}</div>` : ''}
-      <div class="balloons">${top.map(balloon).join('')}</div>
+      <section class="quick-categories"><div class="section-head"><div><span class="eyebrow">${lang()==='en'?'EXPLORE BY CATEGORY':'ВЫБИРАЙТЕ КАТЕГОРИЮ'}</span><h2>${lang()==='en'?'Browse categories':'Категории'}</h2></div><span class="news-hint">${lang()==='en'?'Swipe →':'Листайте →'}</span></div><div class="category-rail">${top.map(balloon).join('')}</div></section>
       <h2>${lang()==='en'?'Trending now':'Взлетают вверх'}</h2><div class="hot">${hot.map(p => `<button class="poster" data-product="${p.id}">${cover(p)}<span class="line"><span><b>${esc(pTitle(p))}</b><small>${esc(pSubtitle(p))}</small></span><span class="cost">${money(p.price)}</span></span></button>`).join('')}</div>
       ${top.map(c => { const l = S.products.filter(p => inCat(p, c.id)); return `<h2>${esc(catName(c))}<button data-cat="${c.id}">Все ${l.length} →</button></h2>${grid(l.slice(0, 4))}`; }).join('')}
       ${seen.length ? `<h2>${lang()==='en'?'Recently viewed':'Вы смотрели'}</h2><div class="row">${seen.map(card).join('')}</div>` : ''}
@@ -214,11 +229,27 @@ const views = {
       || empty(lang()==='en'?'No purchases yet':'Покупок пока нет', lang()==='en'?'Your purchased items will appear here':'Купленные товары будут здесь', `<button class="btn" data-go="home">${lang()==='en'?'Browse products':'За покупками'}</button>`));
   },
   support() {
-    return `<div class="set"><div><span class="eyebrow">${lang()==='en'?'WE ARE HERE TO HELP':'МЫ НА СВЯЗИ'}</span><h1>${lang()==='en'?'Support chat':'Чат поддержки'}</h1></div><span class="badge">${lang()==='en'?'Usually replies here':'Ответим здесь'}</span></div>
-      <p class="mute">${lang()==='en'?'Ask about an order, payment or product. Never send passwords or one-time codes.':'Задайте вопрос о покупке, оплате или товаре. Не отправляйте пароли и одноразовые коды.'}</p>
-      <div class="support-thread">${S.support.map(m => `<div class="msg ${m.from_admin ? '' : 'me'}">${esc(m.text)}</div>`).join('') || `<div class="support-empty">${icon('chat')}<b>${lang()==='en'?'Start a conversation':'Начните диалог'}</b><small>${lang()==='en'?'Our team will reply in this chat.':'Команда поддержки ответит в этом чате.'}</small></div>`}</div>
-      <div class="support-compose"><textarea class="field" id="msg" maxlength="2000" placeholder="${lang()==='en'?'Write your message…':'Напишите сообщение…'}"></textarea><button class="btn" data-act="send">${lang()==='en'?'Send message':'Отправить сообщение'}</button></div>`;
-  },
+    const messages = S.support.map(m => `<article class="support-message ${m.from_admin ? 'from-team' : 'from-user'}">
+      <span class="message-author">${m.from_admin ? (lang()==='en'?'Support team':'Поддержка') : (lang()==='en'?'You':'Вы')}</span>
+      <p>${esc(m.text)}</p>
+    </article>`).join('');
+    return `<section class="support-shell">
+      <header class="support-heading">
+        <div class="support-icon">${icon('headset')}</div>
+        <div class="grow"><span class="eyebrow">${lang()==='en'?'CUSTOMER CARE':'СЛУЖБА ПОДДЕРЖКИ'}</span>
+          <h1>${lang()==='en'?'How can we help?':'Чем можем помочь?'}</h1>
+          <p>${lang()==='en'?'Order, payment or product questions — we are here.':'Поможем с заказом, оплатой или товаром.'}</p>
+        </div><span class="online-pill"><i></i>${lang()==='en'?'Here':'На связи'}</span>
+      </header>
+      <div class="support-safety">${icon('shieldcheck')}<span>${lang()==='en'?'Never share passwords, login codes or full payment details.':'Не отправляйте пароли, коды входа и полные платёжные данные.'}</span></div>
+      <div class="support-thread" role="log" aria-live="polite">
+        ${messages || `<div class="support-empty"><span class="empty-chat-icon">${icon('chat')}</span><b>${lang()==='en'?'Your conversation starts here':'Здесь начнётся ваш диалог'}</b><small>${lang()==='en'?'Send us a message. Our team will reply in this chat.':'Напишите нам — ответ появится прямо здесь.'}</small></div>`}
+      </div>
+      <div class="support-compose">
+        <textarea class="field" id="msg" maxlength="2000" rows="2" aria-label="${lang()==='en'?'Message':'Сообщение'}" placeholder="${lang()==='en'?'Write a message…':'Напишите сообщение…'}"></textarea>
+        <button class="btn support-send" data-act="send">${icon('send')}<span>${lang()==='en'?'Send message':'Отправить'}</span></button>
+      </div></section>`;
+  }
 };
 const promoBox = () => promo
   ? `<div class="set"><span class="badge">🎟 ${esc(promo.code)} · −${promo.percent}%</span><button class="mute" data-act="nopromo">Убрать</button></div>`
@@ -239,7 +270,7 @@ const sheets = {
     const p = prod(id), n = p.kind === 'code' ? Math.min(qty, p.stock || 1, 20) : 1, sum = cost(p) * n, lack = sum - S.balance;
     const manual = p.kind === 'manual';
     const main = !p.stock ? `<button class="btn" data-wait="${p.id}" ${S.waitlist.includes(p.id) ? 'disabled' : ''}>${S.waitlist.includes(p.id) ? '✓ Сообщим о поступлении' : 'Сообщить о поступлении'}</button>`
-      : `${promoBox()}${manual ? `<label for="info">${esc(pAsk(p) || (lang()==='en'?'Order details':'Данные для заказа'))}</label><input class="field" id="info" maxlength="500"><p class="mute">${lang()==='en'?'Never enter passwords or SMS verification codes.':'Пароли и коды из SMS не вводите.'}</p><br>` : ''}
+      : `${promoBox()}${manual ? `<label for="info">${esc(pAsk(p) || (lang()==='en'?'Order details':'Данные для заказа'))}</label><input class="field" id="info" maxlength="500" placeholder="${esc(orderHint(p))}"><p class="mute">${lang()==='en'?'Never enter passwords, one-time codes, recovery phrases or full payment details.':'Не вводите пароли, одноразовые коды, коды восстановления и полные платёжные данные.'}</p><br>` : ''}
         ${p.kind === 'code' && p.stock > 1 ? `<div class="set"><span>${lang()==='en'?'Quantity':'Количество'}</span><span class="seg"><button data-qty="-1" data-id="${p.id}" aria-label="Меньше">−</button><button>${n}</button><button data-qty="1" data-id="${p.id}" aria-label="Больше">+</button></span></div>` : ''}
         ${lack > 0 ? `<button class="btn" data-topup="${lack}">Пополнить на ${money(lack)}</button>` : `<button class="btn" data-buy="${p.id}">Купить за ${money(sum)}</button>`}
         ${manual ? '' : `<button class="btn ghost mt" data-add="${p.id}">В корзину</button>`}`;
@@ -314,6 +345,7 @@ function render() {
   if (typeof cat === 'number' && !catBy(cat)) cat = 'Все';
   countTo(S.balance); badge();
   document.body.classList.toggle('profile-page', ['profile','orders','cart'].includes(page));
+  document.body.classList.toggle('support-page', page === 'support');
   if (page === 'admin') return window.Admin.render();
   const view = $('#view');
   view.classList.toggle('enter', shown !== page);
